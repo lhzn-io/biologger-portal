@@ -69,6 +69,11 @@ carry no speed sensor: dead reckoning moves the animal at a constant speed throu
 m/s unless the export set another), which the strip labels *assumed speed*
 (:src:`web/src/viewer/strip.ts`).
 
+**Water temperature and the moon.** Where a track carries the water temperature, it is in the
+readout, the hover readout, a chart under the depth chart, the studio timeline and the track colors;
+the moon's phase and elevation are in the readout and hover, and moonlit nights are tinted on the
+timeline and the charts. How both are made is under `Water temperature`_ and `Moonlight`_ below.
+
 Tags without a magnetometer
 ---------------------------
 
@@ -169,8 +174,100 @@ in *Roll by depth* above (at 0 degrees there).
 UTC, sunset 23:14:06, nautical dawn 09:00:01), the computed elevation is within 0.05 degrees and the
 band edges within 15 seconds, whatever the number of stretches. Near the horizon the sun moves about
 0.19 degrees a minute at that latitude in late summer. A position error moves the times little: 10 km
-east or west is about half a minute. Actual light also depends on cloud, haze and the moon, which the
-bands do not include.
+east or west is about half a minute. The bands are the sun's light alone: the moon is
+tinted separately (see `Moonlight`_), and cloud and haze are not included.
+
+Water temperature
+-----------------
+
+Tracks exported since biologger-sim f874bc4 carry the water temperature measured by the tag
+(:src:`web/src/viewer/temperature.ts`; the export is described in the biologger-sim
+`track bundle columns <../sim/tracks.html>`_).
+
+**What it is.** The tag's external temperature sensor reads the water around the animal, so the
+value is the temperature at the animal's depth at that moment, not the sea surface temperature.
+Read against depth it is a temperature profile of the water column the animal swims through:
+the steps in temperature on a dive mark the thermocline.
+
+**How it is logged and carried.** The tags log temperature at their own rate and resolution, which
+the raw files show:
+
+- WHOI.006 (2025): a reading on every accelerometer record, at 0.01 degree resolution;
+- WHOI.009 (2022): once a second, at 0.1 degree;
+- RED001 (Wildlife Computers): about once a second, at 0.05 degree.
+
+biologger-sim fills the records between readings by linear interpolation in time, holding the first
+and last readings flat beyond them, as it does depth; it does not smooth. The bundle then keeps the
+value at each 1 Hz output sample (the ``temperature_c`` column, degrees C). A track exported before
+that version, or from a file without a temperature column, shows none of what follows until it is
+re-exported.
+
+**Where it appears.**
+
+- The readout and the hover readout, to 0.1 degree.
+- The *Water temperature* chart, under the depth chart, sampled as the other charts are.
+- The *temperature* series on the studio timeline.
+- The track color (Controls, Track color, *Water temperature*): the mean over each drawn stretch of
+  the line (per sample up close, as for ODBA), on a ramp from navy (cold) through blue, teal and
+  yellow to red (warm). The ramp spans the track's own range, its stretch means from the 1st to the
+  99th percentile, widened to whole degrees and to at least 2 degrees, so a few odd values do not
+  compress the rest; colors past the ends hold the end colors. Because each track gets its own
+  range, a color does not mean the same temperature on two tracks; the legend gives the range.
+
+**Limits.** A temperature sensor takes time to settle when the water around it changes, so on a fast
+dive or climb the reading lags the depth: through a thermocline it reads warm for a moment on the way
+down and cool on the way up. Compare the descent and ascent through the same layer before reading a
+step as a feature of the water. The interpolation draws a straight line between readings, which is
+fine at one reading a second; it cannot show structure between readings logged further apart.
+
+Moonlight
+---------
+
+The viewer computes where the moon is and how much of it is lit for every sample, from the
+animal's position and the time, as it does the sun (:src:`web/src/viewer/moon.ts`).
+
+**Definitions.**
+
+- *Moon up*: from moonrise to moonset as an almanac gives them, the moon's center 0.833 degrees
+  below the horizon (refraction and the moon's radius), seen from Earth's surface.
+- *Lit fraction*: the share of the moon's disc lit by the sun, 0 at new moon and 1 at full,
+  from the angle between the moon and the sun seen from Earth.
+- *Waxing* (new toward full) while the moon is east of the sun, *waning* after full.
+
+**Method.** The moon's position comes from the main terms of its orbit (the short series of the U.S.
+Naval Observatory and of Meeus): its longitude and latitude on the ecliptic, then its right ascension
+and declination, then its elevation from sidereal time and the animal's position. Seen from the
+surface rather than Earth's center, the moon sits lower by its parallax, about 0.95 degrees times the
+cosine of its elevation, which is applied. Moonrise and moonset along the track are found as the
+twilight edges are: the moon's elevation is checked through the track in equal stretches, and each
+change between up and down is pinned by bisection to the second.
+
+**Where it appears.**
+
+- On the studio timeline and the charts, a silver tint over the twilight and night shading for each
+  stretch with the moon up, stronger for a fuller moon (from 3 to 17 percent opacity on the timeline,
+  fainter on the charts); hover it for the lit fraction. The tint covers only twilight and night,
+  where moonlight matters, so a moonlit night reads lighter than a dark one.
+- In the readout and the hover readout: the lit fraction and the elevation ("98% lit, 36° up"), or
+  "down" with the lit fraction.
+- On the overview, the *Moon* column: the phase on each night a deployment covers, at local solar
+  midnight (by the release longitude), drawn with the lit side as seen from the northern hemisphere
+  (right while waxing); hover a disc for the date and lit fraction. A deployment longer than 12
+  nights shows 12, evenly spaced.
+- The studio timeline's *moonlight* series (off until chosen): the lit fraction in percent while the
+  moon is up, 0 while it is down.
+
+**Accuracy.** Against the astral library at 39.9 N, 69.3 W, moonrise and moonset fall within 1.5
+minutes on six dates in 2022 and 2025, and the elevation agrees to 0.1 degree once astral's
+center-of-Earth value is corrected for parallax. The lit fraction is above 99 percent at the
+published full moons of 2022-08-12 and 2025-07-10, below 1 percent at the new moons of 2025-07-24
+and 2025-08-23, and within 2 percent of half at the first quarter of 2025-08-31.
+
+**Limits.** The lit fraction is not brightness. A half moon gives about a tenth of the light of a full
+moon, not half; a moon low in the sky is dimmer than one overhead, through more air; the moon's
+distance changes its brightness by about a third over a month; and cloud can remove it altogether.
+None of these enter the tint or the series yet. Tags with a light sensor (the Wildlife Computers tags,
+such as RED001's) record the light at the animal, which includes all of them.
 
 Current direction
 -----------------

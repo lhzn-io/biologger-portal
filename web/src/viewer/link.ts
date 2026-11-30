@@ -30,8 +30,8 @@ export interface PageLink {
 
 /** The 3D view's track colors: the animal's depth, its ODBA (body acceleration, an activity measure), or the speed
  * of the ocean current the track was corrected with. */
-export type TrackColor = "depth" | "odba" | "current";
-const TRACK_COLOR_MODES: TrackColor[] = ["depth", "odba", "current"];
+export type TrackColor = "depth" | "odba" | "current" | "temperature";
+const TRACK_COLOR_MODES: TrackColor[] = ["depth", "odba", "current", "temperature"];
 /** Tracks are colored by ODBA unless the viewer picks depth (or the bundle has no ODBA). */
 export const DEFAULT_TRACK_COLOR: TrackColor = "odba";
 

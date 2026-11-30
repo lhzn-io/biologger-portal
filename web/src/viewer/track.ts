@@ -115,6 +115,9 @@ export interface Track {
   current: TrackCurrent | null;
   /** Through-water speed dead reckoning used (m/s, before placement); null in bundles without it. */
   speed: Float32Array | null;
+  /** Water temperature from the tag's external sensor (degrees C), interpolated between logged values by the
+   * exporter; null in bundles exported before biologger-sim wrote a "temperature_c" column. */
+  temperature: Float32Array | null;
   /** Static (low-passed gravity) and dynamic (total minus static) acceleration, in m/s^2 (converted from g where the
    * run reports g), at sample time; null in bundles without them. */
   accel: TrackAccel | null;
@@ -222,6 +225,7 @@ export function parseTrack(manifest: TrackManifest, buffer: ArrayBuffer): Track 
     rollQuality: optional("roll_quality", "roll_qc"),
     current,
     speed: optional("speed_m_s"),
+    temperature: optional("temperature_c"),
     accel: readAccel(optional, Object.fromEntries(manifest.columns.map((c) => [c.name, c.unit ?? ""]))),
     lat,
     lon,

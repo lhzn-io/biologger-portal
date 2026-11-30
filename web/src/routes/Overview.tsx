@@ -7,7 +7,9 @@ import { isPublished } from "../lib/mode";
 import { useDeployments, useTracks } from "../lib/queries";
 import { trackHref } from "../lib/runLinks";
 import { oneTrackPerDeployment } from "../lib/shownTracks";
+import { MoonGlyph } from "../components/MoonGlyph";
 import { loadDemFrom } from "../viewer/dem";
+import { nightPhases } from "../viewer/moon";
 
 const OverviewMap = lazy(() => import("../viewer/OverviewMap"));
 
@@ -101,6 +103,9 @@ export default function Overview() {
                 <th className="py-2 pr-4 font-normal">Species</th>
                 <th className="py-2 pr-4 font-normal">Release (UTC)</th>
                 <th className="py-2 pr-4 font-normal">Duration</th>
+                <th className="py-2 pr-4 font-normal" title="The moon's phase each night of the deployment">
+                  Moon
+                </th>
                 <th className="py-2 pr-4 font-normal">Track</th>
                 <th className="py-2 pr-3 font-normal">Validation</th>
               </tr>
@@ -129,6 +134,11 @@ export default function Overview() {
                     </td>
                     <td className="pr-4 font-mono whitespace-nowrap">{day(d.time_start_utc)}</td>
                     <td className="pr-4 whitespace-nowrap">{duration(d.time_start_utc, d.time_end_utc)}</td>
+                    <td className="pr-4 whitespace-nowrap">
+                      {nightPhases(d.time_start_utc, d.time_end_utc, d.start_lon).map((n) => (
+                        <MoonGlyph key={n.t} lit={n.lit} waxing={n.waxing} title={n.title} />
+                      ))}
+                    </td>
                     <td className="pr-4 whitespace-nowrap">
                       {t ? (
                         <Link

@@ -1,7 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { valueAt } from "./playback";
 import type { Dem } from "./dem";
-import { availableSeries, envelope, indexAtFraction, LIGHT_SHADE, lightSpans, sharedRanges, type StripSeries } from "./strip";
+import {
+  availableSeries,
+  envelope,
+  indexAtFraction,
+  LIGHT_SHADE,
+  lightSpans,
+  moonlitShade,
+  moonlitSpans,
+  sharedRanges,
+  type StripSeries,
+} from "./strip";
 import { indexAt, timeOf, type Track } from "./track";
 
 const HEIGHT = 84; // the plot, CSS px
@@ -94,11 +104,14 @@ export default function StudioStrip({
   }, [shown, data, width]);
   // Twilight and night, with their edges at the sun's crossing times, placed on the strip's time axis.
   const lights = useMemo(() => {
-    if (width < 2) return [];
+    if (width < 2) return null;
     const t0 = timeOf(track, 0);
     const span = timeOf(track, track.count - 1) - t0 || 1;
     const x = (t: number) => ((t - t0) / span) * width;
-    return lightSpans(track, width).map((l) => ({ x0: x(l.t0), x1: x(l.t1), light: l.light }));
+    return {
+      bands: lightSpans(track, width).map((l) => ({ x0: x(l.t0), x1: x(l.t1), ...LIGHT_SHADE[l.light] })),
+      moon: moonlitSpans(track, width).map((m) => ({ x0: x(m.t0), x1: x(m.t1), ...moonlitShade(m.lit) })),
+    };
   }, [track, width]);
   const fixes = track.manifest.fixes.map((f) => ({ kind: f.kind, x: (indexAt(track, f.t) / Math.max(1, track.count - 1)) * width }));
   const x = (cursor / Math.max(1, track.count - 1)) * width;
@@ -167,9 +180,9 @@ export default function StudioStrip({
         }}
       >
         <svg width={width} height={HEIGHT} className="block">
-          {lights.map((l) => (
-            <rect key={l.x0} x={l.x0} y={0} width={l.x1 - l.x0} height={HEIGHT} fill={LIGHT_SHADE[l.light].fill}>
-              <title>{LIGHT_SHADE[l.light].title}</title>
+          {lights && [...lights.bands, ...lights.moon].map((l) => (
+            <rect key={`${l.title}${l.x0}`} x={l.x0} y={0} width={l.x1 - l.x0} height={HEIGHT} fill={l.fill}>
+              <title>{l.title}</title>
             </rect>
           ))}
           {paths.map((p) => (

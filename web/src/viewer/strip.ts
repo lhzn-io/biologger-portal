@@ -1,5 +1,6 @@
 /** The studio timeline strip's series and the per-pixel envelopes it draws them from. */
 import { elevationAt, type Dem } from "./dem";
+import { MOONRISE_DEG, moonElevation, moonLitFraction } from "./moon";
 import { solarElevation } from "./posture";
 import { indexAt, timeOf, type Track } from "./track";
 
@@ -30,6 +31,30 @@ export function seafloorDepths(track: Track, dem: Dem): Float32Array {
   const depth = Float32Array.from({ length: track.count }, (_, i) => -elevationAt(dem, track.lat[i]!, track.lon[i]!));
   floors.set(track, { dem, depth });
   return depth;
+}
+
+/**
+ * Moonlight (percent): the lit fraction of the moon's disc while the moon is above the horizon at the track's
+ * position, 0 while it is below. Memoized per track.
+ */
+const moonlights = new WeakMap<Track, Float32Array>();
+export function moonlight(track: Track): Float32Array {
+  const hit = moonlights.get(track);
+  if (hit) return hit;
+  const out = new Float32Array(track.count);
+  for (let i = 0; i < track.count; i++) {
+    const t = track.manifest.t0 + track.t[i]!;
+    const lat = track.lat[i]!;
+    const lon = track.lon[i]!;
+    out[i] =
+      Number.isFinite(lat) && Number.isFinite(lon)
+        ? moonElevation(lat, lon, t) >= MOONRISE_DEG
+          ? Math.round(moonLitFraction(t) * 100)
+          : 0
+        : NaN;
+  }
+  moonlights.set(track, out);
+  return out;
 }
 
 /** True when every finite value is the same (a speed dead reckoning assumed rather than measured). */
@@ -65,6 +90,24 @@ export const STRIP_SERIES: StripSeries[] = [
     digits: 0,
     note: "Height of the animal above the seafloor (DEM depth minus the animal's depth)",
     values: (t, dem) => (dem ? Float32Array.from(seafloorDepths(t, dem), (f, i) => f - t.depth[i]!) : null),
+  },
+  {
+    key: "temperature",
+    label: "temperature",
+    unit: "°C",
+    color: "#f87171",
+    digits: 1,
+    note: "Water temperature from the tag's external sensor",
+    values: (t) => t.temperature,
+  },
+  {
+    key: "moon",
+    label: "moonlight",
+    unit: "%",
+    color: "#e5e7eb",
+    digits: 0,
+    note: "Lit fraction of the moon's disc while the moon is above the horizon over the animal; 0 while it is below",
+    values: (t) => (t.lat && t.lon ? moonlight(t) : null),
   },
   { key: "pitch", label: "pitch", unit: "°", color: "#f472b6", digits: 0, values: (t) => t.pitch },
   { key: "roll", label: "roll", unit: "°", color: "#a78bfa", digits: 0, values: (t) => t.roll },
@@ -226,6 +269,58 @@ export function lightSpans(track: Track, columns = 1500): { t0: number; t1: numb
     const after: Light = k < spans.length - 1 && spans[k + 1]!.from === s.to ? spans[k + 1]!.light : "day";
     return { t0: edge(s.from, before, s.light), t1: edge(s.to, s.light, after), light: s.light };
   });
+}
+
+/**
+ * Stretches of twilight or night with the moon above the horizon at the animal's position, in track time (Unix
+ * seconds), with the moon's lit fraction at each stretch's middle. Moonrise and moonset are found to the second as
+ * the light bands' edges are (the moon's center at MOONRISE_DEG), then clipped to the twilight and night bands, since
+ * moonlight in daylight does not matter.
+ */
+export function moonlitSpans(track: Track, columns = 1500): { t0: number; t1: number; lit: number }[] {
+  const tAt = (c: number) => timeOf(track, Math.min(track.count - 1, Math.floor(((c + 0.5) / columns) * track.count)));
+  const moonOver = (t: number) => {
+    const i = indexAt(track, t);
+    return moonElevation(track.lat[i]!, track.lon[i]!, t);
+  };
+  const start = timeOf(track, 0);
+  const end = timeOf(track, track.count - 1);
+  const up: [number, number][] = [];
+  let from: number | null = null;
+  let prevUp = false;
+  for (let c = 0; c < columns; c++) {
+    const t = tAt(c);
+    const i = indexAt(track, t);
+    const isUp = Number.isFinite(track.lat[i]!) && Number.isFinite(track.lon[i]!) && moonOver(t) >= MOONRISE_DEG;
+    if (isUp !== prevUp) {
+      const edge = c === 0 ? start : crossing(moonOver, tAt(c - 1), t, MOONRISE_DEG);
+      if (isUp) from = edge;
+      else if (from != null) up.push([from, edge]);
+      prevUp = isUp;
+    }
+  }
+  if (prevUp && from != null) up.push([from, end]);
+  const dark = lightSpans(track, columns);
+  const out: { t0: number; t1: number; lit: number }[] = [];
+  for (const [a, b] of up)
+    for (const d of dark) {
+      const t0 = Math.max(a, d.t0);
+      const t1 = Math.min(b, d.t1);
+      if (t1 > t0) out.push({ t0, t1, lit: moonLitFraction((t0 + t1) / 2) });
+    }
+  // Neighboring pieces (twilight then night under one moon) join into one stretch.
+  return out.reduce<{ t0: number; t1: number; lit: number }[]>((acc, s) => {
+    const last = acc[acc.length - 1];
+    if (last && s.t0 - last.t1 < 1) last.t1 = s.t1;
+    else acc.push({ ...s });
+    return acc;
+  }, []);
+}
+
+/** How a moonlit stretch is tinted over the night shading: silver, stronger for a fuller moon. */
+export function moonlitShade(lit: number, faint = false): { fill: string; title: string } {
+  const a = faint ? 0.015 + 0.06 * lit : 0.03 + 0.14 * lit;
+  return { fill: `rgba(226, 232, 240, ${a.toFixed(3)})`, title: `Moon up, ${Math.round(lit * 100)}% lit` };
 }
 
 /** How the strip and the charts shade twilight and night (an indigo tint, visible on the dark panels). */

@@ -13,7 +13,7 @@ import { timeArrows } from "./currentArrows";
 import { elevationAt, type Dem } from "./dem";
 import { postureByDepth, quantile, UPRIGHT_DEG, wrap180, type SideStats } from "./posture";
 import { analyzeRoll, PITCH_LIMIT_DEG, STEP_AMBIGUOUS_DEG } from "./roll";
-import { LIGHT_SHADE, lightSpans } from "./strip";
+import { LIGHT_SHADE, lightSpans, moonlitShade, moonlitSpans } from "./strip";
 import { indexAt, strideIndices, timeOf, type Track } from "./track";
 
 const CHART_POINTS = 1500;
@@ -421,8 +421,22 @@ function chartSeries(track: Track, dem: Dem | null): ChartSeries[] {
     fill: l.light === "night" ? "rgba(129, 140, 248, 0.08)" : "rgba(129, 140, 248, 0.035)",
     title: LIGHT_SHADE[l.light].title,
   }));
+  for (const m of moonlitSpans(track)) light.push({ x0: m.t0, x1: m.t1, ...moonlitShade(m.lit, true) });
   const all: ChartSeries[] = [
     { id: "depth", title: "Depth (m, below the surface)", unit: "m", xs, lines: depthLines },
+    ...(track.temperature
+      ? [
+          {
+            id: "temperature",
+            title: "Water temperature (°C)",
+            unit: "°C",
+            xs,
+            lines: [{ ys: pick(track.temperature), color: "#f87171", label: "Temperature", fmt: (v: number) => `${v.toFixed(1)} °C` }],
+            caption:
+              "From the tag's external sensor, at the animal's depth; logged once a second or less often and interpolated between readings.",
+          },
+        ]
+      : []),
     { id: "vedba", title: `VeDBA (${unit})`, unit: "", xs, lines: [{ ys: pick(track.vedba), color: "#3b9cff", label: "VeDBA" }] },
     ...odba,
     { id: "pitch", title: "Pitch (degrees)", unit: "deg", xs, lines: [{ ys: pick(track.pitch), color: "#34d399", label: "Pitch" }] },

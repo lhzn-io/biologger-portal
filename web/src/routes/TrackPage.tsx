@@ -13,7 +13,7 @@ import { convergenceNote, currentConvergence } from "../viewer/compare";
 import { depthScale, loadDem, type DepthScale } from "../viewer/dem";
 import { Credits, Legend } from "../viewer/Legend";
 import { upText } from "../viewer/current";
-import { accelDigits, accelUnit, fmt, readoutAt } from "../viewer/readout";
+import { accelDigits, accelUnit, fmt, moonText, readoutAt } from "../viewer/readout";
 import Scene3D, { type SceneView } from "../viewer/Scene3D";
 import SceneControls from "../viewer/SceneControls";
 import { logVisit } from "../lib/visits";
@@ -25,6 +25,7 @@ import type { InspectorCamera, InspectorFrame } from "../viewer/inspector";
 import InspectorChrome from "../viewer/InspectorChrome";
 import { INSET, insetBox } from "../viewer/inspectorView";
 import StudioStrip from "../viewer/StudioStrip";
+import { temperatureScale } from "../viewer/temperature";
 import { indexAt, loadTrack, timeOf } from "../viewer/track";
 
 const PLAY_CAMERA_LABELS: Record<PlayCamera, string> = { free: "Free", chase: "Chase", orbit: "Orbit" };
@@ -153,10 +154,13 @@ export default function TrackPage() {
   // Track colors: by depth, or by ODBA or the applied current when the viewer picks one and the bundle has it.
   const activity = useMemo(() => (tr ? odbaScale(tr) : null), [tr]);
   const flow = useMemo(() => (tr ? currentScale(tr) : null), [tr]);
+  const thermal = useMemo(() => (tr ? temperatureScale(tr) : null), [tr]);
   const byOdba = trackColor === "odba" && activity != null;
   const byCurrent = trackColor === "current" && flow != null;
-  const colorBy: TrackColor = byOdba ? "odba" : byCurrent ? "current" : "depth";
-  const colorMax = byOdba ? activity.max : byCurrent ? flow.max : scale.max;
+  const byTemp = trackColor === "temperature" && thermal != null;
+  const colorBy: TrackColor = byOdba ? "odba" : byCurrent ? "current" : byTemp ? "temperature" : "depth";
+  const colorMax = byOdba ? activity.max : byCurrent ? flow.max : byTemp ? thermal.hi : scale.max;
+  const colorMin = byTemp ? thermal.lo : 0;
   const arrows = flow != null && (arrowsSet ?? true);
   useEffect(() => {
     if (!tr || !playing) return;
@@ -309,6 +313,8 @@ export default function TrackPage() {
           <Item label="Position" value={`${fmt(r.lat, 5)}, ${fmt(r.lon, 5)}`} />
           {/* One style throughout: whole meters and degrees, m/s to 0.01, m/s^2 to 0.1 (g to 0.01), as the inspector. */}
           <Item label="Depth" value={`${fmt(r.depth_m, 0)} m`} />
+          {r.temperature_c != null && <Item label="Water temperature" value={`${fmt(r.temperature_c, 1)} °C`} />}
+          {r.moon && <Item label="Moon" value={moonText(r.moon)} />}
           <Item label="Seafloor (DEM)" value={r.seafloor_depth_m == null ? "--" : `${fmt(r.seafloor_depth_m, 0)} m`} />
           <Item label="Above seafloor" value={r.above_seafloor_m == null ? "--" : `${fmt(r.above_seafloor_m, 0)} m`} />
           <Item label={tr.headingSource === "tag" ? "Heading" : "Heading (fix bearing; no magnetometer)"} value={`${fmt(((r.heading_deg % 360) + 360) % 360, 0)}°`} />
@@ -344,8 +350,8 @@ export default function TrackPage() {
 
       <CollectPanel id={`${key}:scene`} title={`3D view, ${depId}`} text={() => mapText(tr, dem.data ?? null, exag, scale, species, byOdba ? activity : null, byCurrent ? flow : null)}>
         <div ref={sceneBox} className={studio ? "fixed inset-0 z-[100] bg-[#0b1220]" : "relative h-[36rem] bg-[#0b1220]"}>
-          <Scene3D track={tr} dem={dem.data ?? null} cursor={pos} exaggeration={exag} colorBy={colorBy} colorMax={colorMax} follow={following} chase={chasing} species={species} viewRef={view} linkWrite={linkWrite} inspector={inspector} onSeek={onCursor} currentArrows={arrows} arrowTilt={tiltSet ?? true} hover={hoverSet ?? true} />
-          <Legend depth={colorBy === "depth" ? scale : null} activity={byOdba ? activity : null} current={byCurrent ? flow : null} arrows={arrows ? flow : null} arrowTilt={tr.current?.up && (tiltSet ?? true) ? exag : null} species={species} />
+          <Scene3D track={tr} dem={dem.data ?? null} cursor={pos} exaggeration={exag} colorBy={colorBy} colorMax={colorMax} colorMin={colorMin} follow={following} chase={chasing} species={species} viewRef={view} linkWrite={linkWrite} inspector={inspector} onSeek={onCursor} currentArrows={arrows} arrowTilt={tiltSet ?? true} hover={hoverSet ?? true} />
+          <Legend depth={colorBy === "depth" ? scale : null} activity={byOdba ? activity : null} current={byCurrent ? flow : null} temperature={byTemp ? thermal : null} arrows={arrows ? flow : null} arrowTilt={tr.current?.up && (tiltSet ?? true) ? exag : null} species={species} />
           <SceneControls
             onFocus={() => view.current?.focusAnimal()}
             studio={studio}
@@ -385,6 +391,7 @@ export default function TrackPage() {
             }}
             hasOdba={activity != null}
             hasCurrent={flow != null}
+            hasTemperature={thermal != null}
             arrows={arrows}
             onArrows={(on) => {
               logVisit("action", "current_arrows", { on });

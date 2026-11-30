@@ -7,7 +7,7 @@ import * as THREE from "three";
 import { modelPhrase, upText } from "./current";
 import type { CurrentArrow } from "./currentArrows";
 import type { Dem } from "./dem";
-import { accelDigits, accelUnit, fmt, readoutAt } from "./readout";
+import { accelDigits, accelUnit, fmt, moonText, readoutAt } from "./readout";
 import { timeOf, type Track } from "./track";
 
 /** How close (CSS px) the pointer must be to the track or an arrow's shaft to show its readout. */
@@ -95,7 +95,8 @@ export function sampleLines(track: Track, dem: Dem | null, i: number): string[] 
   const unit = track.units.odba || track.units.vedba;
   const out = [
     `${utc(track, i)} UTC`,
-    `depth ${fmt(r.depth_m, 0)} m${r.above_seafloor_m != null ? `, ${fmt(r.above_seafloor_m, 0)} m above seafloor` : ""}`,
+    `depth ${fmt(r.depth_m, 0)} m${r.above_seafloor_m != null ? `, ${fmt(r.above_seafloor_m, 0)} m above seafloor` : ""}` +
+      (r.temperature_c != null ? `, ${fmt(r.temperature_c, 1)} °C` : ""),
     `heading ${fmt((r.heading_deg % 360 + 360) % 360, 0)} deg, pitch ${fmt(r.pitch_deg, 0)} deg`,
   ];
   if (r.odba != null) out.push(`ODBA ${fmt(r.odba, accelDigits(unit))} ${accelUnit(unit)}`);
@@ -108,6 +109,7 @@ export function sampleLines(track: Track, dem: Dem | null, i: number): string[] 
     );
     if (r.current.up_m_s != null && Number.isFinite(r.current.up_m_s)) out.push(`vertical current ${upText(r.current.up_m_s)} (model)`);
   }
+  if (r.moon) out.push(`moon ${moonText(r.moon)}`);
   return out;
 }
 

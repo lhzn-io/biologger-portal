@@ -37,6 +37,7 @@ export default function SceneControls({
   onTrackColor,
   hasOdba,
   hasCurrent,
+  hasTemperature,
   speciesScale,
   trackScale,
   species,
@@ -77,6 +78,8 @@ export default function SceneControls({
   hasOdba: boolean;
   /** The track bundle has the applied ocean current. */
   hasCurrent: boolean;
+  /** The track bundle has water temperature. */
+  hasTemperature: boolean;
   trackScale: DepthScale;
   species?: string;
   /** The physics inspector when shown (always drawn locked to the heading; a link's old "north" also shows it), or null. */
@@ -157,7 +160,12 @@ export default function SceneControls({
                 type="radio"
                 name="track-color"
                 className="mt-0.5"
-                checked={trackColor === "depth" || (trackColor === "odba" && !hasOdba) || (trackColor === "current" && !hasCurrent)}
+                checked={
+                  trackColor === "depth" ||
+                  (trackColor === "odba" && !hasOdba) ||
+                  (trackColor === "current" && !hasCurrent) ||
+                  (trackColor === "temperature" && !hasTemperature)
+                }
                 onChange={() => onTrackColor("depth")}
               />
               <span>Animal depth</span>
@@ -182,6 +190,22 @@ export default function SceneControls({
                 Ocean current speed
                 <span className="block opacity-80">
                   {hasCurrent ? "the model current the track was corrected with, averaged along the line" : "no current correction in this track"}
+                </span>
+              </span>
+            </label>
+            <label className={`flex items-start gap-2 ${hasTemperature ? "" : "opacity-50"}`}>
+              <input
+                type="radio"
+                name="track-color"
+                className="mt-0.5"
+                disabled={!hasTemperature}
+                checked={trackColor === "temperature" && hasTemperature}
+                onChange={() => onTrackColor("temperature")}
+              />
+              <span>
+                Water temperature
+                <span className="block opacity-80">
+                  {hasTemperature ? "from the tag's sensor, averaged along the line" : "not in this track bundle"}
                 </span>
               </span>
             </label>

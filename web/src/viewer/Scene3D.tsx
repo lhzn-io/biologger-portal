@@ -15,6 +15,7 @@ import { InspectorView } from "./inspectorView";
 import { angleAt, valueAt } from "./playback";
 import { elevationAt, elevationColor, trackDepthColor, type Dem } from "./dem";
 import type { TrackColor } from "./link";
+import { temperatureColor } from "./temperature";
 import { EARTH_RADIUS_M, indexAt, strideIndices, type Track } from "./track";
 import { arrowLines, hoverSample, projector, sampleLines } from "./hover";
 import { nearestSample } from "./pick";
@@ -122,6 +123,7 @@ export default function Scene3D({
   exaggeration,
   colorBy = "depth",
   colorMax,
+  colorMin = 0,
   follow = false,
   chase = false,
   species,
@@ -145,6 +147,8 @@ export default function Scene3D({
   colorBy?: TrackColor;
   /** The value (m, ODBA's unit, or m/s) the track's color ramp reaches at its far end. */
   colorMax: number;
+  /** The low end of the color scale, for a scale that does not start at 0 (temperature). */
+  colorMin?: number;
   /** Hold the orbit point on the animal as the cursor moves (orbit and zoom only; no pan). */
   follow?: boolean;
   /**
@@ -208,7 +212,7 @@ export default function Scene3D({
     tiltOn.current = arrowTilt;
   }, [arrowTilt]);
   // The track's coloring, for recoloring it when the full-rate stretch near the animal changes (in the loop).
-  const colorArgs = useRef({ colorBy, colorMax, solidColor });
+  const colorArgs = useRef({ colorBy, colorMax, colorMin, solidColor });
 
   // Build the scene once per track and DEM.
   useEffect(() => {
@@ -316,7 +320,7 @@ export default function Scene3D({
     const lineIdx = strideIndices(track.count, LINE_POINTS);
     const lineGeo = new LineGeometry();
     lineGeo.setPositions(linePositions(track, lineIdx, exag));
-    lineGeo.setColors(lineColors(track, lineIdx, colorBy, colorMax, solidColor));
+    lineGeo.setColors(lineColors(track, lineIdx, colorBy, colorMax, solidColor, colorMin));
     const lineMat = new LineMaterial({ vertexColors: true, linewidth: 2.5, worldUnits: false });
     const line = new Line2(lineGeo, lineMat);
     scene.add(line);
@@ -647,7 +651,7 @@ export default function Scene3D({
         const g = st.line.geometry as LineGeometry;
         const ca = colorArgs.current;
         g.setPositions(linePositions(track, idx, st.exag));
-        g.setColors(lineColors(track, idx, ca.colorBy, ca.colorMax, ca.solidColor));
+        g.setColors(lineColors(track, idx, ca.colorBy, ca.colorMax, ca.solidColor, ca.colorMin));
       });
       for (const o of st.others) {
         if (!o.dot.visible) continue;
@@ -807,10 +811,10 @@ export default function Scene3D({
 
   // A new color scale recolors the track in place (the camera stays).
   useEffect(() => {
-    colorArgs.current = { colorBy, colorMax, solidColor };
+    colorArgs.current = { colorBy, colorMax, colorMin, solidColor };
     const st = state.current;
-    if (st) (st.line.geometry as LineGeometry).setColors(lineColors(track, st.lineIdx, colorBy, colorMax, solidColor));
-  }, [track, colorBy, colorMax, solidColor]);
+    if (st) (st.line.geometry as LineGeometry).setColors(lineColors(track, st.lineIdx, colorBy, colorMax, solidColor, colorMin));
+  }, [track, colorBy, colorMax, colorMin, solidColor]);
 
   return (
     <div
@@ -821,7 +825,7 @@ export default function Scene3D({
   );
 }
 
-function lineColors(track: Track, idx: number[], colorBy: TrackColor, max: number, solid?: string): number[] {
+function lineColors(track: Track, idx: number[], colorBy: TrackColor, max: number, solid?: string, min = 0): number[] {
   if (solid) {
     const c = new THREE.Color(solid);
     return idx.flatMap(() => [c.r, c.g, c.b]);
@@ -829,6 +833,8 @@ function lineColors(track: Track, idx: number[], colorBy: TrackColor, max: numbe
   if (colorBy === "odba" && track.odba) return Array.from(segmentMeans(track.odba, idx)).flatMap((v) => activityColor(v, max));
   if (colorBy === "current" && track.current)
     return Array.from(segmentMeans(track.current.speed, idx)).flatMap((v) => currentColor(v, max));
+  if (colorBy === "temperature" && track.temperature)
+    return Array.from(segmentMeans(track.temperature, idx)).flatMap((v) => temperatureColor(v, min, max));
   return idx.flatMap((i) => trackDepthColor(track.depth[i]!, max));
 }
 

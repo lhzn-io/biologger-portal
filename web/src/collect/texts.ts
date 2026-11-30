@@ -5,7 +5,7 @@ import { donorName, modelPhrase, type CurrentScale } from "../viewer/current";
 import type { DeploymentDetail, Matrix, ValidationRun } from "../lib/types";
 import type { ChartSeries } from "../viewer/Charts";
 import type { DepthScale, Dem } from "../viewer/dem";
-import { fmt, readoutAt } from "../viewer/readout";
+import { fmt, moonText, readoutAt } from "../viewer/readout";
 import type { Track } from "../viewer/track";
 import { lines, stats } from "./prompt";
 import { promptSettings } from "./registry";
@@ -94,6 +94,8 @@ export function readoutText(track: Track, dem: Dem | null, cursor: number): stri
     ["north_of_start_fix_m", fmt(r.north_m, 0)],
     ["east_of_start_fix_m", fmt(r.east_m, 0)],
     ["depth_m", fmt(r.depth_m)],
+    ["temperature_c", r.temperature_c == null ? "" : fmt(r.temperature_c)],
+    ["moon", r.moon ? moonText(r.moon) : ""],
     ["seafloor_depth_m (DEM)", r.seafloor_depth_m == null ? "not covered by the DEM" : fmt(r.seafloor_depth_m)],
     ["above_seafloor_m", r.above_seafloor_m == null ? "" : fmt(r.above_seafloor_m)],
     [track.headingSource === "tag" ? "heading_deg" : "heading_deg (no magnetometer: bearing from start fix to end fix)", fmt(r.heading_deg)],

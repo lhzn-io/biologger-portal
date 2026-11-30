@@ -4,6 +4,7 @@ import { currentColor, currentRampColor, donorCredit, modelPhrase, type CurrentS
 import type { OceanModel } from "./track";
 import { LENGTH_FULL_M_S } from "./currentArrows";
 import { elevationColor, trackDepthColor, type DepthScale } from "./dem";
+import { temperatureColor, type TemperatureScale } from "./temperature";
 
 type Rgb = [number, number, number];
 
@@ -16,6 +17,7 @@ const css = ([r, g, b]: Rgb) => `rgb(${Math.round(r * 255)} ${Math.round(g * 255
 function ColorBar({
   label,
   note,
+  min = 0,
   max,
   color,
   ticks,
@@ -23,13 +25,15 @@ function ColorBar({
 }: {
   label: string;
   note?: ReactNode;
+  /** The bar's left end (0 unless the scale starts elsewhere, as temperature does). */
+  min?: number;
   max: number;
   color: (v: number) => Rgb;
   ticks: number[];
   open?: boolean;
 }) {
   const stops = Array.from({ length: 13 }, (_, k) => {
-    const v = (k / 12) * max;
+    const v = min + (k / 12) * (max - min);
     return `${css(color(v))} ${((k / 12) * 100).toFixed(1)}%`;
   });
   return (
@@ -42,7 +46,7 @@ function ColorBar({
           <span
             key={t}
             className="absolute"
-            style={{ left: `${(t / max) * 100}%`, transform: `translateX(${k === 0 ? 0 : k === ticks.length - 1 ? -100 : -50}%)` }}
+            style={{ left: `${((t - min) / (max - min || 1)) * 100}%`, transform: `translateX(${k === 0 ? 0 : k === ticks.length - 1 ? -100 : -50}%)` }}
           >
             {t}
             {open && k === ticks.length - 1 ? "+" : ""}
@@ -98,6 +102,7 @@ export function Legend({
   current,
   arrows,
   arrowTilt = null,
+  temperature,
   species,
 }: {
   depth?: DepthScale | null;
@@ -107,6 +112,8 @@ export function Legend({
   arrows?: CurrentScale | null;
   /** The arrows tilt with the vertical current: the scene's vertical exaggeration, else null. */
   arrowTilt?: number | null;
+  /** The track is colored by water temperature: its scale. */
+  temperature?: TemperatureScale | null;
   species?: string;
 }) {
   return (
@@ -119,6 +126,17 @@ export function Legend({
           max={depth.max}
           color={(d) => trackDepthColor(d, depth.max)}
           ticks={depth.ticks}
+          open={false}
+        />
+      )}
+      {temperature && (
+        <ColorBar
+          label="Water temperature (°C)"
+          note={`mean per ${Math.round(temperature.stretch_s)} s (per sample up close), this track`}
+          min={temperature.lo}
+          max={temperature.hi}
+          color={(v) => temperatureColor(v, temperature.lo, temperature.hi)}
+          ticks={temperature.ticks}
           open={false}
         />
       )}
