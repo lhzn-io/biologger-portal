@@ -13,6 +13,7 @@ import { timeArrows } from "./currentArrows";
 import { elevationAt, type Dem } from "./dem";
 import { postureByDepth, quantile, UPRIGHT_DEG, wrap180, type SideStats } from "./posture";
 import { analyzeRoll, PITCH_LIMIT_DEG, STEP_AMBIGUOUS_DEG } from "./roll";
+import { LIGHT_SHADE, lightSpans } from "./strip";
 import { indexAt, strideIndices, timeOf, type Track } from "./track";
 
 const CHART_POINTS = 1500;
@@ -412,7 +413,15 @@ function chartSeries(track: Track, dem: Dem | null): ChartSeries[] {
     : [];
   const current = currentSeries(track, idx, xs);
   const vertical = verticalCurrentSeries(track, idx, xs);
-  return [
+  // Nautical twilight and night behind every chart, as on the studio timeline but fainter (the charts are read for
+  // their lines); a chart's own spans draw over them.
+  const light: Span[] = lightSpans(track).map((l) => ({
+    x0: l.t0,
+    x1: l.t1,
+    fill: l.light === "night" ? "rgba(129, 140, 248, 0.08)" : "rgba(129, 140, 248, 0.035)",
+    title: LIGHT_SHADE[l.light].title,
+  }));
+  const all: ChartSeries[] = [
     { id: "depth", title: "Depth (m, below the surface)", unit: "m", xs, lines: depthLines },
     { id: "vedba", title: `VeDBA (${unit})`, unit: "", xs, lines: [{ ys: pick(track.vedba), color: "#3b9cff", label: "VeDBA" }] },
     ...odba,
@@ -422,6 +431,7 @@ function chartSeries(track: Track, dem: Dem | null): ChartSeries[] {
     ...(current ? [current] : []),
     ...(vertical ? [vertical] : []),
   ];
+  return all.map((s) => ({ ...s, spans: [...light, ...(s.spans ?? [])] }));
 }
 
 /**

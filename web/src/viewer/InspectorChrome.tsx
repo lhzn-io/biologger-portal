@@ -178,8 +178,8 @@ function InspectorInfo({ ref }: { ref: RefObject<HTMLDialogElement | null> }) {
             <h3 className="font-semibold">Vectors (m/s; accelerations m/s²)</h3>
             <p>
               <Swatch k="water" />
-              <b>swim</b>: the track&apos;s speed through the water, drawn along the yaw, level. Measured, modeled or
-              set, by method.
+              <b>swim</b>: the track&apos;s speed through the water, drawn along the yaw, level. The tags carry no speed
+              sensor, so it is the constant speed dead reckoning assumed (1.0 m/s unless the export set another).
             </p>
             <p>
               <Swatch k="current" />

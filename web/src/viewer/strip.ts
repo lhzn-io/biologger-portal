@@ -1,6 +1,7 @@
 /** The studio timeline strip's series and the per-pixel envelopes it draws them from. */
+import { elevationAt, type Dem } from "./dem";
 import { solarElevation } from "./posture";
-import type { Track } from "./track";
+import { indexAt, timeOf, type Track } from "./track";
 
 export interface StripSeries {
   key: string;
@@ -11,19 +12,73 @@ export interface StripSeries {
   digits: number;
   /** Drawn with larger values lower (depth), so the trace reads like a dive profile. */
   down?: boolean;
-  values: (track: Track) => ArrayLike<number> | null;
+  /** Series with the same scale key share one vertical scale when shown together (the animal over the seafloor). */
+  scale?: string;
+  /** Why the values are what they are, when that is not obvious (shown on hover). */
+  note?: string;
+  values: (track: Track, dem: Dem | null) => ArrayLike<number> | null;
 }
 
 const hypot = (a: ArrayLike<number>, b: ArrayLike<number>, c?: ArrayLike<number>) =>
   Float32Array.from({ length: a.length }, (_, i) => Math.hypot(a[i]!, b[i]!, c ? c[i]! : 0));
 
+/** Seafloor depth (m, positive down) under each sample, from the DEM; NaN off the DEM. Memoized per track and DEM. */
+const floors = new WeakMap<Track, { dem: Dem; depth: Float32Array }>();
+export function seafloorDepths(track: Track, dem: Dem): Float32Array {
+  const hit = floors.get(track);
+  if (hit && hit.dem === dem) return hit.depth;
+  const depth = Float32Array.from({ length: track.count }, (_, i) => -elevationAt(dem, track.lat[i]!, track.lon[i]!));
+  floors.set(track, { dem, depth });
+  return depth;
+}
+
+/** True when every finite value is the same (a speed dead reckoning assumed rather than measured). */
+export function isConstant(values: ArrayLike<number>): boolean {
+  let first = NaN;
+  for (let i = 0; i < values.length; i++) {
+    const v = values[i]!;
+    if (!Number.isFinite(v)) continue;
+    if (Number.isNaN(first)) first = v;
+    else if (v !== first) return false;
+  }
+  return true;
+}
+
 export const STRIP_SERIES: StripSeries[] = [
-  { key: "depth", label: "depth", unit: "m", color: "#60a5fa", digits: 0, down: true, values: (t) => t.depth },
+  { key: "depth", label: "depth", unit: "m", color: "#60a5fa", digits: 0, down: true, scale: "depth", values: (t) => t.depth },
+  {
+    key: "seafloor",
+    label: "seafloor",
+    unit: "m",
+    color: "#94a3b8",
+    digits: 0,
+    down: true,
+    scale: "depth",
+    note: "Seafloor depth under the track, from the DEM; drawn on the depth scale when depth is shown",
+    values: (t, dem) => (dem ? seafloorDepths(t, dem) : null),
+  },
+  {
+    key: "above",
+    label: "above seafloor",
+    unit: "m",
+    color: "#a3e635",
+    digits: 0,
+    note: "Height of the animal above the seafloor (DEM depth minus the animal's depth)",
+    values: (t, dem) => (dem ? Float32Array.from(seafloorDepths(t, dem), (f, i) => f - t.depth[i]!) : null),
+  },
   { key: "pitch", label: "pitch", unit: "°", color: "#f472b6", digits: 0, values: (t) => t.pitch },
   { key: "roll", label: "roll", unit: "°", color: "#a78bfa", digits: 0, values: (t) => t.roll },
   { key: "vedba", label: "VeDBA", unit: "m/s²", color: "#fbbf24", digits: 1, values: (t) => t.vedba },
   { key: "odba", label: "ODBA", unit: "m/s²", color: "#facc15", digits: 1, values: (t) => t.odba },
-  { key: "speed", label: "water speed", unit: "m/s", color: "#34d399", digits: 2, values: (t) => t.speed },
+  {
+    key: "speed",
+    label: "water speed",
+    unit: "m/s",
+    color: "#34d399",
+    digits: 2,
+    note: "The through-water speed dead reckoning used",
+    values: (t) => t.speed,
+  },
   { key: "current", label: "current", unit: "m/s", color: "#2dd4bf", digits: 2, values: (t) => t.current?.speed ?? null },
   {
     key: "dynamic",
@@ -35,9 +90,30 @@ export const STRIP_SERIES: StripSeries[] = [
   },
 ];
 
-/** The series a track has data for. */
-export function availableSeries(track: Track): StripSeries[] {
-  return STRIP_SERIES.filter((s) => s.values(track) != null);
+/** The series a track has data for. A speed that never changes was assumed (the tags carry no speed sensor). */
+export function availableSeries(track: Track, dem: Dem | null = null): StripSeries[] {
+  return STRIP_SERIES.filter((s) => s.values(track, dem) != null).map((s) => {
+    if (s.key !== "speed" || !isConstant(s.values(track, dem)!)) return s;
+    return {
+      ...s,
+      label: "assumed speed",
+      note: "The tag has no speed sensor: dead reckoning assumed this constant speed through the water",
+    };
+  });
+}
+
+/**
+ * The vertical range of each shown series: its own finite range, or, for series sharing a scale key, the range over
+ * all of them, so the animal's depth and the seafloor line up.
+ */
+export function sharedRanges(shown: { s: StripSeries; min: number; max: number }[]): Map<string, [number, number]> {
+  const groups = new Map<string, [number, number]>();
+  for (const { s, min, max } of shown) {
+    if (!s.scale || !(min <= max)) continue;
+    const g = groups.get(s.scale);
+    groups.set(s.scale, g ? [Math.min(g[0], min), Math.max(g[1], max)] : [min, max]);
+  }
+  return new Map(shown.map(({ s, min, max }) => [s.key, (s.scale && groups.get(s.scale)) || [min, max]]));
 }
 
 /**
@@ -62,26 +138,101 @@ export function envelope(values: ArrayLike<number>, width: number): { lo: Float3
   return { lo, hi, min, max };
 }
 
-/** Night spans as [start, end) column ranges: the sun below the horizon at the track's position in that column. */
-export function nightColumns(track: Track, width: number): [number, number][] {
-  const out: [number, number][] = [];
+/**
+ * Sunrise and sunset as almanacs, tide tables and chartplotters give them: the sun's center this far below the
+ * horizon (its upper edge on the horizon, with standard refraction), in degrees.
+ */
+export const SUNRISE_DEG = -0.833;
+
+/** Nautical twilight ends (dusk) and begins (dawn) with the sun's center this far below the horizon, in degrees. */
+export const NAUTICAL_TWILIGHT_DEG = -12;
+
+export type Light = "day" | "twilight" | "night";
+
+/** Day: from sunrise to sunset. Twilight: from sunset until the sun is 12 degrees down (nautical). Night: below that. */
+export function lightAt(sunDeg: number): Light {
+  return sunDeg >= SUNRISE_DEG ? "day" : sunDeg >= NAUTICAL_TWILIGHT_DEG ? "twilight" : "night";
+}
+
+/** The sun's elevation (degrees) over the track at a time (Unix seconds), at the sample nearest that time. */
+function sunOver(track: Track, t: number): number {
+  const i = indexAt(track, t);
+  return solarElevation(track.lat[i]!, track.lon[i]!, t);
+}
+
+/**
+ * The time in [t0, t1] (Unix seconds) at which `f` crosses `deg`, by bisection to under a second; `f` must be on
+ * opposite sides of `deg` at the ends (the sun's elevation, between two times a few minutes apart).
+ */
+export function crossing(f: (t: number) => number, t0: number, t1: number, deg: number): number {
+  let lo = t0;
+  let hi = t1;
+  const below0 = f(t0) < deg;
+  while (hi - lo > 0.5) {
+    const mid = (lo + hi) / 2;
+    if (f(mid) < deg === below0) lo = mid;
+    else hi = mid;
+  }
+  return (lo + hi) / 2;
+}
+
+/**
+ * Twilight and night spans as [start, end) column ranges, from the sun's elevation at the track's position in the
+ * middle of each column. lightSpans refines their edges to the second.
+ */
+export function lightColumns(track: Track, width: number): { from: number; to: number; light: Exclude<Light, "day"> }[] {
+  const out: { from: number; to: number; light: Exclude<Light, "day"> }[] = [];
   let start = -1;
+  let cur: Light = "day";
   for (let c = 0; c <= width; c++) {
-    let night = false;
+    let light: Light = "day";
     if (c < width) {
       const i = Math.min(track.count - 1, Math.floor(((c + 0.5) / width) * track.count));
       const lat = track.lat[i]!;
       const lon = track.lon[i]!;
-      night = Number.isFinite(lat) && Number.isFinite(lon) && solarElevation(lat, lon, track.manifest.t0 + track.t[i]!) < 0;
+      if (Number.isFinite(lat) && Number.isFinite(lon)) light = lightAt(solarElevation(lat, lon, track.manifest.t0 + track.t[i]!));
     }
-    if (night && start < 0) start = c;
-    if (!night && start >= 0) {
-      out.push([start, c]);
-      start = -1;
-    }
+    if (light === cur) continue;
+    if (cur !== "day") out.push({ from: start, to: c, light: cur });
+    cur = light;
+    start = c;
   }
   return out;
 }
+
+/**
+ * Twilight and night spans in track time (Unix seconds). The columns find which light holds where; each edge between
+ * two columns is then the time, between their middles, at which the sun crosses the threshold that separates their
+ * lights (SUNRISE_DEG between day and twilight, NAUTICAL_TWILIGHT_DEG between twilight and night). The track's own
+ * start and end bound the first and last span.
+ */
+export function lightSpans(track: Track, columns = 1500): { t0: number; t1: number; light: Exclude<Light, "day"> }[] {
+  const mid = (c: number) => timeOf(track, Math.min(track.count - 1, Math.floor(((c + 0.5) / columns) * track.count)));
+  const start = timeOf(track, 0);
+  const end = timeOf(track, track.count - 1);
+  const spans = lightColumns(track, columns);
+  const f = (t: number) => sunOver(track, t);
+  const edge = (c: number, a: Light, b: Light) => {
+    if (c <= 0) return start;
+    if (c >= columns) return end;
+    const deg = a === "night" || b === "night" ? NAUTICAL_TWILIGHT_DEG : SUNRISE_DEG;
+    const t0 = mid(c - 1);
+    const t1 = mid(c);
+    // Both ends on one side: the lights jump the threshold within a sample (a gap); keep the column edge.
+    return f(t0) < deg === f(t1) < deg ? (t0 + t1) / 2 : crossing(f, t0, t1, deg);
+  };
+  return spans.map((s, k) => {
+    const before: Light = k > 0 && spans[k - 1]!.to === s.from ? spans[k - 1]!.light : "day";
+    const after: Light = k < spans.length - 1 && spans[k + 1]!.from === s.to ? spans[k + 1]!.light : "day";
+    return { t0: edge(s.from, before, s.light), t1: edge(s.to, s.light, after), light: s.light };
+  });
+}
+
+/** How the strip and the charts shade twilight and night (an indigo tint, visible on the dark panels). */
+export const LIGHT_SHADE: Record<Exclude<Light, "day">, { fill: string; title: string }> = {
+  twilight: { fill: "rgba(129, 140, 248, 0.09)", title: "Nautical twilight: the sun 0 to 12° below the horizon" },
+  night: { fill: "rgba(129, 140, 248, 0.2)", title: "Night: the sun more than 12° below the horizon" },
+};
 
 /** The sample index at a fraction of the strip's width. */
 export function indexAtFraction(track: Track, f: number): number {

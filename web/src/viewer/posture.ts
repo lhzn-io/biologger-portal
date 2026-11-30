@@ -28,8 +28,9 @@ export function quantile(sorted: ArrayLike<number>, q: number): number {
 }
 
 /**
- * Solar elevation (degrees) at a place and time, from the NOAA low-precision formulas (declination and the
- * equation of time); good to about a degree, which is ample for telling day from night.
+ * Solar elevation (degrees) at a place and time, from the U.S. Naval Observatory's approximate solar coordinates
+ * (declination and the equation of time); within 0.05 degrees of the astral library at sunrise, sunset and nautical
+ * dawn (see strip.test.ts), which puts the light bands' edges within about 15 s.
  */
 export function solarElevation(lat: number, lon: number, unixS: number): number {
   const days = unixS / 86400 - 10957.5; // days since 2000-01-01 12:00 UTC

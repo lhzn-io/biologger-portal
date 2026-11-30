@@ -436,7 +436,7 @@ export default function TrackPage() {
           )}
           <Credits donors={[tr.current?.model]} />
           {(studio || fullscreen) && (
-            <StudioStrip track={tr} cursor={pos} onCursor={onCursor} right={inspector ? insetBox(inspector).width + INSET.right + 8 : 8} />
+            <StudioStrip track={tr} dem={dem.data ?? null} cursor={pos} onCursor={onCursor} right={inspector ? insetBox(inspector).width + INSET.right + 8 : 8} />
           )}
           {(studio || fullscreen) && (
             <div className="absolute bottom-2 left-2 flex flex-wrap items-center gap-3 rounded border border-line bg-panel/90 px-2 py-1 text-sm">

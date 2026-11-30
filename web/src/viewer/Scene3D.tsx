@@ -477,6 +477,23 @@ export default function Scene3D({
     tip.className =
       "pointer-events-none absolute z-10 hidden rounded border border-line bg-panel/90 px-1.5 py-1 font-mono text-[10px] leading-snug whitespace-pre text-ink";
     el.appendChild(tip);
+
+    // North: a compass rose that turns with the camera, its arrow at north as the view shows it (up when looking
+    // north). Looking down from above, as on a chart, it stays true; looking level, it gives the bearing ahead.
+    const compass = document.createElement("div");
+    compass.className = "pointer-events-none absolute top-11 right-2 z-10 h-14 w-14";
+    compass.title = "North";
+    compass.innerHTML =
+      '<svg viewBox="-30 -30 60 60" width="56" height="56" aria-label="North arrow">' +
+      '<circle r="27" fill="rgba(11,18,32,0.55)" stroke="#e2e8f0" stroke-opacity="0.5" stroke-width="1"/>' +
+      '<g class="rose">' +
+      '<path d="M0,-15 L5,0 L0,-3 L-5,0 Z" fill="#f87171"/>' +
+      '<path d="M0,15 L5,0 L0,3 L-5,0 Z" fill="#e2e8f0" fill-opacity="0.55"/>' +
+      '<text y="-21" text-anchor="middle" dominant-baseline="central" font-size="10" font-weight="700" fill="#fff">N</text>' +
+      "</g></svg>";
+    el.appendChild(compass);
+    const rose = compass.querySelector<SVGGElement>(".rose")!;
+    let roseDeg = NaN;
     let pointer: [number, number] | null = null;
     let tipText = "";
     const hideTip = () => {
@@ -599,6 +616,10 @@ export default function Scene3D({
     const loop = () => {
       st.frame = requestAnimationFrame(loop);
       const dt = clock.getDelta();
+      // camera-controls' azimuth is 0 looking north (-z) and grows turning the camera to look west, which puts
+      // north clockwise of up on screen by the same angle.
+      const deg = Math.round((nav.controls.azimuthAngle / D2R) * 2) / 2;
+      if (deg !== roseDeg) rose.setAttribute("transform", `rotate(${(roseDeg = deg)})`);
       // Chase: once the animal's heading or pitch is more than CHASE_TOLERANCE_DEG from the attitude the camera last
       // turned to, the camera turns about it to close the excess. Only the change is applied, so an angle the viewer
       // drags to (behind, beside) is the one kept relative to the animal.
@@ -700,6 +721,7 @@ export default function Scene3D({
       el.removeEventListener("pointerdown", hideTip);
       el.removeEventListener("wheel", hideTip);
       tip.remove();
+      compass.remove();
       if (viewRef) viewRef.current = null;
       st.inspector.dispose();
       nav.dispose();

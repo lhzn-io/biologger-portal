@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { valueAt } from "./playback";
-import { availableSeries, envelope, indexAtFraction, nightColumns, type StripSeries } from "./strip";
-import { indexAt, type Track } from "./track";
+import type { Dem } from "./dem";
+import { availableSeries, envelope, indexAtFraction, LIGHT_SHADE, lightSpans, sharedRanges, type StripSeries } from "./strip";
+import { indexAt, timeOf, type Track } from "./track";
 
 const HEIGHT = 84; // the plot, CSS px
 const STORE = "biologger.studioStrip"; // the viewer's chosen series, kept in this browser only
@@ -21,17 +22,20 @@ function fmt(v: number, s: StripSeries): string {
 }
 
 /**
- * The studio view's timeline: the chosen series drawn see-through over the 3D view, night shaded, the fixes marked,
- * and the time cursor. A click or drag anywhere on it moves the cursor; with it focused, the arrow keys step (shift
- * for ten times as far).
+ * The studio view's timeline: the chosen series drawn see-through over the 3D view, nautical twilight and night
+ * shaded, the fixes marked, and the time cursor. A click or drag anywhere on it moves the cursor; with it focused,
+ * the arrow keys step (shift for ten times as far).
  */
 export default function StudioStrip({
   track,
+  dem,
   cursor,
   onCursor,
   right,
 }: {
   track: Track;
+  /** The terrain under the track, for the seafloor series; null without one. */
+  dem: Dem | null;
   cursor: number;
   onCursor: (i: number) => void;
   /** CSS px kept clear on the right, for the physics inspector. */
@@ -40,9 +44,9 @@ export default function StudioStrip({
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const [chosen, setChosen] = useState<string[]>(readChosen);
-  const series = useMemo(() => availableSeries(track), [track]);
+  const series = useMemo(() => availableSeries(track, dem), [track, dem]);
   // Each series' values, computed once per track (dynamic acceleration is derived from three columns).
-  const data = useMemo(() => new Map(series.map((s) => [s.key, s.values(track)!])), [series, track]);
+  const data = useMemo(() => new Map(series.map((s) => [s.key, s.values(track, dem)!])), [series, track, dem]);
   useEffect(() => {
     const el = box.current;
     if (!el) return;
@@ -55,8 +59,10 @@ export default function StudioStrip({
   const shown = useMemo(() => series.filter((s) => chosenKey.split(",").includes(s.key)), [series, chosenKey]);
   const paths = useMemo(() => {
     if (width < 2) return [];
-    return shown.map((s) => {
-      const { lo, hi, min, max } = envelope(data.get(s.key)!, width);
+    const envs = shown.map((s) => ({ s, ...envelope(data.get(s.key)!, width) }));
+    const ranges = sharedRanges(envs);
+    return envs.map(({ s, lo, hi }) => {
+      const [min, max] = ranges.get(s.key)!;
       const span = max - min || 1;
       const y = (v: number) => {
         const f = (v - min) / span;
@@ -86,7 +92,14 @@ export default function StudioStrip({
       return { key: s.key, color: s.color, d };
     });
   }, [shown, data, width]);
-  const nights = useMemo(() => (width > 1 ? nightColumns(track, width) : []), [track, width]);
+  // Twilight and night, with their edges at the sun's crossing times, placed on the strip's time axis.
+  const lights = useMemo(() => {
+    if (width < 2) return [];
+    const t0 = timeOf(track, 0);
+    const span = timeOf(track, track.count - 1) - t0 || 1;
+    const x = (t: number) => ((t - t0) / span) * width;
+    return lightSpans(track, width).map((l) => ({ x0: x(l.t0), x1: x(l.t1), light: l.light }));
+  }, [track, width]);
   const fixes = track.manifest.fixes.map((f) => ({ kind: f.kind, x: (indexAt(track, f.t) / Math.max(1, track.count - 1)) * width }));
   const x = (cursor / Math.max(1, track.count - 1)) * width;
 
@@ -118,7 +131,7 @@ export default function StudioStrip({
               key={s.key}
               type="button"
               aria-pressed={on}
-              title={on ? `Hide ${s.label}` : `Show ${s.label}`}
+              title={`${on ? "Hide" : "Show"} ${s.label}${s.note ? `. ${s.note}` : ""}`}
               className={`flex items-center gap-1 rounded px-1 ${on ? "text-ink" : "text-muted opacity-70 hover:opacity-100"}`}
               onClick={() => toggle(s.key)}
             >
@@ -154,8 +167,10 @@ export default function StudioStrip({
         }}
       >
         <svg width={width} height={HEIGHT} className="block">
-          {nights.map(([a, b]) => (
-            <rect key={a} x={a} y={0} width={b - a} height={HEIGHT} fill="#0b1220" opacity={0.35} />
+          {lights.map((l) => (
+            <rect key={l.x0} x={l.x0} y={0} width={l.x1 - l.x0} height={HEIGHT} fill={LIGHT_SHADE[l.light].fill}>
+              <title>{LIGHT_SHADE[l.light].title}</title>
+            </rect>
           ))}
           {paths.map((p) => (
             <path key={p.key} d={p.d} fill={p.color} fillOpacity={0.55} stroke={p.color} strokeOpacity={0.8} strokeWidth={0.6} />

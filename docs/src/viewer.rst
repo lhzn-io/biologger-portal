@@ -54,6 +54,21 @@ page decides for itself from where its own animal is, so a reconstruction far be
 keeps its stride
 (:src:`web/src/viewer/detail.ts`).
 
+**North arrow.** The compass in the 3D view's top right corner turns with the camera: its red arrow
+points to north as the view shows it, up the screen when the camera looks north. Looking down from
+above it is true north on a chart; looking level, the angle between the arrow and up is the bearing
+the camera looks toward.
+
+**Studio timeline.** In the studio and full-screen views, a strip along the bottom draws the chosen
+series over the whole track (each column is the range over its stretch of time); click or drag on it
+to move the cursor. The shading marks nautical twilight (lighter) and night (darker) at the animal's
+position (see `Twilight and night shading`_). *Seafloor* is the DEM's depth under the track and, shown with
+*depth*, shares its scale, so the gap between them is the animal's height off the bottom; *above
+seafloor* plots that height directly. Both are only as good as the reconstructed position. The tags
+carry no speed sensor: dead reckoning moves the animal at a constant speed through the water (1.0
+m/s unless the export set another), which the strip labels *assumed speed*
+(:src:`web/src/viewer/strip.ts`).
+
 Tags without a magnetometer
 ---------------------------
 
@@ -66,7 +81,9 @@ Charts
 ------
 
 The charts share the track's timeline: click or drag across any chart to move the cursor. The (i)
-button on a chart gives a one-line reading; the details are below.
+button on a chart gives a one-line reading; the details are below. Each chart is shaded faintly for
+nautical twilight (lighter) and night (darker) at the animal's position, as on the studio timeline
+(see `Twilight and night shading`_).
 
 Roll angle
 ~~~~~~~~~~
@@ -114,6 +131,46 @@ the time summarized, so each row's statistics can be weighed by how much data th
 
 The ocean current chart is described with the other current displays
 (`The current on a track page <currents.html#the-current-on-a-track-page>`_).
+
+Twilight and night shading
+--------------------------
+
+The studio timeline and the charts shade the light over the animal, computed for each track from the
+sun's position; no times are fixed in the code (:src:`web/src/viewer/strip.ts`).
+
+**Definitions.** The bands follow the sun's elevation, the angle of its center above the horizon:
+
+- *Day*: from sunrise to sunset, the sun above -0.833 degrees. That is the almanac's sunrise and
+  sunset (the sun's upper edge on the horizon, with standard refraction), the times tide tables and
+  chartplotters give.
+- *Nautical twilight* (lighter): from sunset until the sun is 12 degrees below the horizon, and from
+  that point in the morning until sunrise. At sea the horizon is still visible in it.
+- *Night* (darker): the sun more than 12 degrees below the horizon.
+
+**Method.**
+
+1. The track is cut into equal stretches of time: one per pixel on the studio timeline and 1500 on
+   the charts (about 3.4 and 1.8 minutes for a 44-hour track).
+2. For the sample in the middle of each stretch, the sun's elevation is computed at the track's
+   position (latitude and longitude) and the sample's UTC time, from the solar declination, the
+   equation of time and the hour angle (the U.S. Naval Observatory's approximate solar
+   coordinates).
+3. Each stretch is classed as day, twilight or night by the thresholds above, and neighboring
+   stretches with the same class are joined.
+4. Each edge between a band and its neighbor is then found to the second: between the two stretches'
+   middles, the time at which the sun crosses the threshold that separates them is found by
+   bisection, using the position of the nearest sample.
+
+The bands therefore move with the animal and the season: an animal moving east sees sunrise earlier,
+and a track in June has shorter nights than one in October. The same elevation splits day from night
+in *Roll by depth* above (at 0 degrees there).
+
+**Accuracy.** Against the astral library's times for 39.9 N, 69.3 W on 2025-08-28 (sunrise 10:01:51
+UTC, sunset 23:14:06, nautical dawn 09:00:01), the computed elevation is within 0.05 degrees and the
+band edges within 15 seconds, whatever the number of stretches. Near the horizon the sun moves about
+0.19 degrees a minute at that latitude in late summer. A position error moves the times little: 10 km
+east or west is about half a minute. Actual light also depends on cloud, haze and the moon, which the
+bands do not include.
 
 Current direction
 -----------------
