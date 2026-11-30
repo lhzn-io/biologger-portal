@@ -8,6 +8,30 @@ viewer, the top right shows the snapshot time instead; hover over it to see the 
 each release is tagged in the repository
 (`releases on GitHub <https://github.com/lhzn-io/biologger-portal/releases>`_).
 
+.. _v0.4.4:
+
+0.4.4 (2026-11-30)
+------------------
+
+- **Twilight and night.** The studio timeline and every chart on a track page shade nautical twilight
+  (the sun 0.833 to 12 degrees below the horizon) apart from night, at the animal's position and time,
+  with each edge at the sun's crossing to the second. The charts' shading is fainter than the
+  timeline's. See :doc:`viewer` ("Twilight and night shading").
+- **Moonlight.** Where the moon is up during twilight or night, the shading is tinted silver, stronger
+  for a fuller moon. The readout and hover give the moon's lit fraction and elevation, the overview
+  draws each deployment's nightly phase, and the studio timeline has a *moonlight* series. See
+  :doc:`viewer` ("Moonlight").
+- **Water temperature.** Tracks now carry the water temperature from the tag's sensor: in the readout
+  and hover, a chart under the depth chart, a timeline series, and a track color. Every reviewed and
+  shared track was re-exported with it (biologger-sim f874bc4); each ends where its predecessor did,
+  and links to the old runs open the new ones. WHOI.003, WHOI.008 and WHOI.009 keep their first
+  exports for now. See :doc:`viewer` ("Water temperature").
+- **The animal over the seafloor.** The studio timeline has *seafloor* (on the depth scale) and *above
+  seafloor* series.
+- **Assumed speed.** A through-water speed that never changes is labeled *assumed speed*: the tags carry
+  no speed sensor, so dead reckoning assumes one.
+- **North arrow.** A compass in the 3D view turns with the camera.
+
 .. _v0.4.3:
 
 0.4.3 (2026-11-25)
