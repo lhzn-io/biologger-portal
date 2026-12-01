@@ -13,6 +13,7 @@ import {
   MODEL_COLORS,
   NO_CURRENT_COLOR,
   variantColor,
+  ODBA_NO_CURRENT_COLOR,
   variantDashed,
 } from "./compare";
 import type { Dem } from "./dem";
@@ -163,5 +164,18 @@ describe("current correction convergence", () => {
     expect(describeVariant(settled).label).toBe("Dead reckoning, NECOFS current");
     expect(currentConvergence(track(3, { pipeline: [CURRENT] }))).toBeNull();
     expect(currentConvergence(track(3))).toBeNull();
+  });
+});
+
+describe("ODBA-scaled speed", () => {
+  it("is named, ordered after the constant-speed run and colored apart", () => {
+    const dr = describeVariant(track(3, { pipeline: [step("dead_reckoning", "constant")] }));
+    const drOdba = describeVariant(track(3, { pipeline: [step("dead_reckoning", "odba_scaled")] }));
+    expect(dr.speed).toBe("constant");
+    expect(drOdba.speed).toBe("odba_scaled");
+    expect(drOdba.label).toBe("Dead reckoning, no current, ODBA-scaled speed");
+    expect(drOdba.order).toBeGreaterThan(dr.order);
+    expect(variantColor(dr)).toBe(NO_CURRENT_COLOR);
+    expect(variantColor(drOdba)).toBe(ODBA_NO_CURRENT_COLOR);
   });
 });

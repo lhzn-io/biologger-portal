@@ -18,7 +18,11 @@ export interface VariantInfo {
   /** The ocean model the current came from; null without a current correction; undefined when the bundle has
    * no pipeline record, so whether one was applied is unknown. */
   current: string | null | undefined;
-  /** Sort key: dead reckoning before pinned, without current before with, records before older exports. */
+  /** The through-water speed dead reckoning used (biologger-sim's dead_reckoning step): constant (1 m/s by
+   * default) or ODBA-scaled. Constant for bundles without the step. */
+  speed: "constant" | "odba_scaled";
+  /** Sort key: dead reckoning before pinned, without current before with, constant before ODBA-scaled speed,
+   * records before older exports. */
   order: number;
 }
 
@@ -42,14 +46,18 @@ export function describeVariant(track: Track): VariantInfo {
   // Placements ten apart; within one, no current first, then the models in modelRank's order.
   const base = { dead_reckoning: 0, fix_pinned: 10, fix_interpolation: 20 }[placement] ?? 30;
   if (!m.pipeline) {
-    return { label: `${placementLabel(placement)} (earlier export, no pipeline record)`, placement, current: undefined, order: 100 + base };
+    return { label: `${placementLabel(placement)} (earlier export, no pipeline record)`, placement, current: undefined, speed: "constant", order: 100 + base };
   }
+  const speed = lastStep(m.pipeline, "dead_reckoning")?.method === "odba_scaled" ? "odba_scaled" : "constant";
   const cc = lastStep(m.pipeline, "current_correction");
   const donor = cc && cc.status === "applied" ? (typeof cc.params.donor_used === "string" ? cc.params.donor_used : "") : null;
   const model = modelFromParams(cc?.params);
   const unsettled = currentConvergence(track)?.converged === false ? " (not converged)" : "";
-  const label = `${placementLabel(placement)}, ${donor == null ? "no current" : `${donorName(model)} current${unsettled}`}`;
-  return { label, placement, current: donor, order: base + (donor == null ? 0 : 1 + modelRank(model)) };
+  const label =
+    `${placementLabel(placement)}, ${donor == null ? "no current" : `${donorName(model)} current${unsettled}`}` +
+    (speed === "odba_scaled" ? ", ODBA-scaled speed" : "");
+  const order = base + (donor == null ? 0 : 1 + modelRank(model)) + (speed === "odba_scaled" ? 5 : 0);
+  return { label, placement, current: donor, speed, order };
 }
 
 export interface CurrentConvergence {
@@ -95,6 +103,8 @@ export function convergenceNote(c: CurrentConvergence | null): string {
 export const MODEL_COLORS = ["#fb8072", "#b3de69", "#fdb462", "#ffed6f"] as const;
 /** A track without a current correction: Set3's lavender. */
 export const NO_CURRENT_COLOR = "#bebada";
+/** The same with ODBA-scaled speed: Set3's blue. */
+export const ODBA_NO_CURRENT_COLOR = "#80b1d3";
 /** Older exports, with no pipeline record: grays. */
 const OLDER_COLORS = ["#d9d9d9", "#b3b3b3", "#9a9a9a"];
 
@@ -104,7 +114,7 @@ const OLDER_COLORS = ["#d9d9d9", "#b3b3b3", "#9a9a9a"];
  */
 export function variantColor(v: VariantInfo, k = 0): string {
   if (v.current === undefined) return OLDER_COLORS[k % OLDER_COLORS.length]!;
-  if (v.current === null) return NO_CURRENT_COLOR;
+  if (v.current === null) return v.speed === "odba_scaled" ? ODBA_NO_CURRENT_COLOR : NO_CURRENT_COLOR;
   return MODEL_COLORS[Math.min(modelRank(v.current), MODEL_COLORS.length - 1)]!;
 }
 
