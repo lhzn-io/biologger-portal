@@ -31,6 +31,7 @@ from typing import Any
 
 import yaml
 
+from .bundle import SCHEMAS, BundleDataError, check_data, data_files
 from .db import Catalog, utcnow
 
 BACKENDS = ("any", "warp", "mlx", "cpu")
@@ -38,7 +39,7 @@ ACTIVE = ("claimed", "running")
 STALE_AFTER_S = 180
 MAX_ATTEMPTS = 2
 BUNDLE_FILES = ("track.json", "track.f32", "track.geojson", "config.yaml")
-REQUIRED_FILES = ("track.json", "track.f32", "config.yaml")
+REQUIRED_FILES = ("track.json", "config.yaml")
 RUN_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+-]{0,200}$")
 LOG_TAIL_CHARS = 8000
 
@@ -223,15 +224,16 @@ def check_bundle(job: dict[str, Any], staged: Path) -> dict[str, Any]:
         meta = json.loads((staged / "track.json").read_text())
     except (OSError, ValueError) as exc:
         raise BundleError(f"track.json is not JSON: {exc}") from exc
-    if not isinstance(meta, dict) or meta.get("schema") != "track-bundle-v1":
-        raise BundleError("track.json is not a track-bundle-v1")
+    if not isinstance(meta, dict) or meta.get("schema") not in SCHEMAS:
+        raise BundleError(f"track.json is not one of {', '.join(SCHEMAS)}")
     if meta.get("deployment_id") != job["deployment_id"]:
         raise BundleError(
             f"the bundle is for {meta.get('deployment_id')!r}, the job for {job['deployment_id']!r}"
         )
-    data = meta.get("data") or {}
-    if data.get("file") != "track.f32" or data.get("bytes") != (staged / "track.f32").stat().st_size:
-        raise BundleError("track.f32 does not have the size track.json gives")
+    try:
+        check_data(meta, staged)
+    except BundleDataError as exc:
+        raise BundleError(str(exc)) from exc
     resolved = (staged / "config.yaml").read_bytes()
     expected = hashlib.sha256(resolved).hexdigest()
     got = (meta.get("provenance") or {}).get("config_sha256")
@@ -292,9 +294,13 @@ def land_bundle(catalog: Catalog, root: Path, portal_dir: Path, job: dict[str, A
     if target.exists():
         raise BundleError(f"{job['deployment_id']}/tracks/{run_id} already exists")
     target.parent.mkdir(parents=True, exist_ok=True)
-    for name in list(staged.iterdir()):
-        if name.name not in BUNDLE_FILES:
-            name.unlink()
+    keep = set(BUNDLE_FILES) | set(data_files(meta))
+    for path in sorted(staged.rglob("*"), reverse=True):  # files before the folders that hold them
+        rel = path.relative_to(staged).as_posix()
+        if path.is_file() and rel not in keep:
+            path.unlink()
+        elif path.is_dir() and not any(path.iterdir()):
+            path.rmdir()
     shutil.move(str(staged), str(target))
     prov = meta.get("provenance") or {}
     with catalog.tx() as conn:

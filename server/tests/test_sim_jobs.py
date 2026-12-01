@@ -215,3 +215,42 @@ def test_editor_only(hub: TestClient, settings: Any) -> None:
     anon = TestClient(create_app(Settings(datasets_root=settings.datasets_root)))
     assert anon.get("/api/sim/jobs").status_code == 403
     assert anon.post("/api/sim/jobs", json={"deployment_id": DEP}).status_code == 403
+
+
+def test_a_v2_run_lands_with_its_day_chunks(hub: TestClient, tmp_path: Path) -> None:
+    new_job(hub)
+    jid = hub.post("/api/runner/claim", json={"backends": ["cpu"]}, headers=AUTH).json()["id"]
+    full = hub.get(f"/api/sim/jobs/{jid}").json()
+    folder = tmp_path / "out" / "20261201-061937_pin"
+    write_track(folder, DEP, "20261201-061937_pin", schema="track-bundle-v2")
+    (folder / "config.yaml").write_bytes(resolved(full))
+    meta = json.loads((folder / "track.json").read_text())
+    meta["provenance"]["config_sha256"] = hashlib.sha256((folder / "config.yaml").read_bytes()).hexdigest()
+    (folder / "track.json").write_text(json.dumps(meta))
+    names = ("track.json", "track.geojson", "config.yaml", "samples/2025-01-01.f32")
+    upload(hub, jid, {n: (folder / n).read_bytes() for n in names})
+    bad = hub.put(f"/api/runner/jobs/{jid}/bundle/samples/notes.txt", content=b"x", headers=AUTH)
+    assert bad.status_code == 422
+    done = hub.post(f"/api/runner/jobs/{jid}/finish", json={}, headers=AUTH)
+    assert done.status_code == 200, done.text
+    landed = hub.app.state.settings.datasets_root / DEP / "tracks" / "20261201-061937_pin"  # type: ignore[attr-defined]
+    assert (landed / "samples" / "2025-01-01.f32").is_file() and not (landed / "track.f32").exists()
+    assert any(t["run_id"] == "20261201-061937_pin" for t in hub.get("/api/tracks").json())
+
+
+def test_a_v2_run_with_a_damaged_chunk_is_refused(hub: TestClient, tmp_path: Path) -> None:
+    new_job(hub)
+    jid = hub.post("/api/runner/claim", json={"backends": ["cpu"]}, headers=AUTH).json()["id"]
+    full = hub.get(f"/api/sim/jobs/{jid}").json()
+    folder = tmp_path / "out" / "20261201-061937_pin"
+    write_track(folder, DEP, "20261201-061937_pin", schema="track-bundle-v2")
+    (folder / "config.yaml").write_bytes(resolved(full))
+    meta = json.loads((folder / "track.json").read_text())
+    meta["provenance"]["config_sha256"] = hashlib.sha256((folder / "config.yaml").read_bytes()).hexdigest()
+    (folder / "track.json").write_text(json.dumps(meta))
+    chunk = bytearray((folder / "samples" / "2025-01-01.f32").read_bytes())
+    chunk[0] ^= 1
+    files = {n: (folder / n).read_bytes() for n in ("track.json", "track.geojson", "config.yaml")}
+    upload(hub, jid, {**files, "samples/2025-01-01.f32": bytes(chunk)})
+    r = hub.post(f"/api/runner/jobs/{jid}/finish", json={}, headers=AUTH)
+    assert r.status_code == 422 and "SHA-256" in r.text

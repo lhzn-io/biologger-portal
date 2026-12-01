@@ -97,3 +97,52 @@ describe("hideColumns", () => {
     expect(seen).toEqual(["count", "current"]);
   });
 });
+
+describe("track-bundle-v2", () => {
+  // Two chunks across midnight UTC: 3 samples on the first day, 2 on the second, t restarting in each.
+  const names = ["t", "north_m", "east_m", "depth_m", "heading_deg", "pitch_deg", "roll_deg", "vedba"];
+  const block = (ts: number[], north: number[]) => {
+    const n = ts.length;
+    const data = new Float32Array(names.length * n);
+    data.set(ts, 0);
+    data.set(north, n);
+    data.set(north.map((x) => 100 + x), 3 * n);
+    return data.buffer;
+  };
+  const midnight = 1751155200; // 2025-06-29T00:00:00Z
+  const manifest = {
+    schema: "track-bundle-v2", deployment_id: "D", run_id: "R", track_model_used: "fix_pinned",
+    origin: { lat: 35.534425, lon: -45.694675 }, fixes: [], t0: midnight - 3, rate_hz: 1, count: 5,
+    columns: names.map((name) => ({ name })),
+    data: {
+      chunks: [
+        { file: "samples/2025-06-28.f32", start: 0, count: 3, t0: midnight - 3, bytes: 96, sha256: "" },
+        { file: "samples/2025-06-29.f32", start: 3, count: 2, t0: midnight, bytes: 64, sha256: "" },
+      ],
+    },
+    bounds: { lat: [35.53, 35.54], lon: [-45.7, -45.69], depth_m: [100, 105] },
+    provenance: { sim_git_commit: "x", sim_git_dirty: false },
+  } as unknown as TrackManifest;
+
+  it("joins the chunks and puts t back on one clock", () => {
+    const tr = parseTrack(manifest, [block([0, 1, 2], [0, 1, 2]), block([0, 1], [3, 4])]);
+    expect(Array.from(tr.t)).toEqual([0, 1, 2, 3, 4]);
+    expect(tr.t).toBeInstanceOf(Float64Array);
+    expect(Array.from(tr.north)).toEqual([0, 1, 2, 3, 4]);
+    expect(Array.from(tr.depth)).toEqual([100, 101, 102, 103, 104]);
+    expect(indexAt(tr, midnight + 1)).toBe(4);
+  });
+
+  it("refuses chunks that do not match the manifest", () => {
+    expect(() => parseTrack(manifest, [block([0, 1, 2], [0, 1, 2])])).toThrow(/disagree/);
+  });
+
+  it("keeps one-second steps past 194 days", () => {
+    // Float32 seconds since one start step by 2 s after 2**24 s; per-chunk t0 keeps them exact.
+    const late = midnight + 200 * 86400;
+    const m = { ...manifest, t0: midnight, count: 2, data: { chunks: [{ ...manifest.data!.chunks![0]!, start: 0, count: 2, t0: late, bytes: 64 }] } } as TrackManifest;
+    const tr = parseTrack(m, [block([0, 1], [0, 1])]);
+    expect(tr.t[1]! - tr.t[0]!).toBe(1);
+    expect(tr.t[0]).toBe(200 * 86400);
+  });
+});

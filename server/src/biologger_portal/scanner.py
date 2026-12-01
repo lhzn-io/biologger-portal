@@ -18,6 +18,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from .bundle import SCHEMAS
 from .db import Catalog, dumps, loads, utcnow
 
 # Product kinds named in datasets/README.md, in pipeline order, and the suffix each file carries.
@@ -233,7 +234,7 @@ def _index_track(catalog: Catalog, manifest_path: Path, rel: str, dep: str, now:
         meta = json.loads(manifest_path.read_text())
     except (OSError, ValueError):
         return
-    if meta.get("schema") != "track-bundle-v1":
+    if meta.get("schema") not in SCHEMAS:
         return
     prov = meta.get("provenance", {})
     folder = rel.rsplit("/", 1)[0]

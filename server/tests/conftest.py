@@ -6,6 +6,7 @@ in m/s^2 (one with a sparse depth channel and naive timestamps), a vendor folder
 the prototype's validation registry."""
 
 import csv
+import hashlib
 import json
 from collections.abc import Iterator
 from pathlib import Path
@@ -150,16 +151,37 @@ def write_sheets(root: Path) -> None:
         )
 
 
-def write_track(folder: Path, dep: str, run: str) -> None:
+def write_track(folder: Path, dep: str, run: str, schema: str = "track-bundle-v1") -> None:
+    """A four-sample bundle: v1 (one track.f32) or v2 (the samples in one day chunk)."""
     folder.mkdir(parents=True)
     n = 4
     cols = ["t", "north_m", "east_m", "depth_m", "heading_deg", "pitch_deg", "roll_deg", "vedba"]
     data = np.zeros((len(cols), n), dtype="<f4")
     data[0] = np.arange(n)
     data[1] = [0, 1, 2, 3]
-    (folder / "track.f32").write_bytes(data.tobytes())
+    raw = data.tobytes()
+    if schema == "track-bundle-v2":
+        (folder / "samples").mkdir()
+        (folder / "samples" / "2025-01-01.f32").write_bytes(raw)
+        layout: dict[str, object] = {
+            "chunks": [
+                {
+                    "file": "samples/2025-01-01.f32",
+                    "start": 0,
+                    "count": n,
+                    "t0": T0,
+                    "bytes": len(raw),
+                    "sha256": hashlib.sha256(raw).hexdigest(),
+                }
+            ],
+            "bytes": len(raw),
+        }
+    else:
+        (folder / "track.f32").write_bytes(raw)
+        layout = {"file": "track.f32", "bytes": len(raw)}
     meta = {
-        "schema": "track-bundle-v1",
+        "schema": schema,
+        "data": layout,
         "deployment_id": dep,
         "run_id": run,
         "track_model_used": "fix_pinned",

@@ -186,6 +186,9 @@ def run_job(hub: Hub, job: dict[str, Any], opts: Options) -> str:
         for name in BUNDLE_FILES:
             if (bundle / name).is_file():
                 hub.upload(jid, bundle / name)
+        # track-bundle-v2 keeps the samples in day chunks (samples/<yyyy-mm-dd>.f32).
+        for chunk in sorted((bundle / "samples").glob("*.f32")):
+            hub.upload(jid, chunk, name=f"samples/{chunk.name}")
         landed = hub.finish(jid, tail_text)
         log.info("job %s: landed as %s", jid, landed.get("run_id"))
     except JobLost:

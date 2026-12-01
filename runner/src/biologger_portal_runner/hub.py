@@ -85,12 +85,13 @@ class Hub:
         body = {"backend": backend, "sim_commit": sim_commit, "sim_dirty": sim_dirty, "log_tail": log_tail}
         self._check(self.client.post(f"/jobs/{job_id}/heartbeat", json=body))
 
-    def upload(self, job_id: int, path: Path, attempts: int = 4) -> None:
+    def upload(self, job_id: int, path: Path, attempts: int = 4, name: str | None = None) -> None:
+        """Uploads one bundle file; ``name`` is its path in the bundle (samples/<day>.f32), the file name by default."""
         for attempt in range(attempts):
             try:
                 self._check(
                     self.client.put(
-                        f"/jobs/{job_id}/bundle/{path.name}",
+                        f"/jobs/{job_id}/bundle/{name or path.name}",
                         content=path.read_bytes(),
                         timeout=TRANSFER_TIMEOUT,
                     )
