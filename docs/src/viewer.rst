@@ -349,30 +349,90 @@ while rolled. The inset's own (i) panel lists every symbol and arrow.
 Saved moments
 -------------
 
-A moment is a point on a track page kept with a title and a note: the cursor time, the page's settings
-and the 3D camera, as the page's own link holds them (:src:`web/src/lib/moments.ts`). Moments exist on
-the published viewer only.
+A moment is a point on a track page kept with a title and a note, to come back to or to show
+someone. It keeps the cursor time, the page's settings (track colors, exaggeration, arrows and the
+other controls) and the 3D camera, as the page's own link holds them
+(:src:`web/src/lib/moments.ts`). Moments exist on the published viewer only; on the hub the button
+and the *Moments* page are absent.
 
-**Saving.** Move the cursor to the point, set up the view, and press *Save moment* under the readout.
-The title starts as the deployment, the time and the depth; change it to say what the moment shows, and
-add a note. The view is taken when you press Save, so the camera can still be moved while you type.
+Saving a moment
+~~~~~~~~~~~~~~~
 
-**Who sees it.** A moment is private until shared. Enter email addresses (the ones people sign in
-with) under *Share with*, or tick *Everyone with access* for everyone who can open the viewer. People see
-moments shared with them under *Moments*, on the *Shared With Me* tab; only the owner can change or
-delete a moment.
+1. On a track page, move the cursor to the point (with the charts, the studio timeline or
+   playback) and set up the 3D view as you want it remembered.
+2. Press *Save moment* in the row under the readout, beside *Play*. A form opens below the row;
+   press the button again, or *Cancel*, to close it without saving.
+3. The *Title* starts as the deployment, the UTC time and the depth. Change it to say what the
+   moment shows (up to 120 characters).
+4. Add a *Note* if you like (up to 4,000 characters): what you see there and why it matters.
+5. To share it at once, fill in *Share with* (see below); otherwise it stays private.
+6. Press *Save moment*.
 
-**Moments page.** *Saved Moments* lists your own, with who each is shared with; *Shared With Me* lists
-others' moments shared with you, with their owner. *Open* returns to the view as saved. A moment on a
-track that has since been re-exported opens the new run at the same time. In the studio and full-screen
-views, the timeline marks this deployment's moments along its top (yours in blue, shared ones in pink);
-click a mark to move the cursor there.
+The view is taken when you press Save, so the camera and cursor can still be moved while you type;
+the title keeps the time it was given when the form opened, so change it if you move the cursor
+far. Once saved, the form stays open with *Save changes*, *Copy link*, *Email* and *Done*, and says
+"Saved". Edits made there apply to the same moment; *Done* closes the form.
 
-**Email.** *Email* opens a message in your mail program, addressed to the people the moment is shared
-with (on the *Shared With Me* tab, to its owner), with the title as the subject and the note, the time
-and the link in the body. From the track page it also carries the readout's numbers when they fit. The
-portal sends nothing itself, and the link opens only for people who can sign in to the viewer.
+Sharing
+~~~~~~~
 
-**Storage.** Moments and their notes are kept in the viewer's Cloudflare database under your sign-in
-email, behind the same Cloudflare Access sign-in as the viewer, until you delete them. Unlike the visit
-log they are not deleted after 180 days.
+A moment is private until shared. Under *Share with*, enter the email addresses people sign in to
+the viewer with, separated by commas (up to 20), or tick *Everyone with access* for everyone who can
+open the viewer. Saving applies the list: it replaces the previous one, so removing an address and
+saving takes the moment away from that person, and unticking *Everyone with access* makes it
+private to the named people again. An entry that is not an email address stops the save with a
+message, and nothing changes.
+
+The people it is shared with see it on their *Shared With Me* tab and as a mark on the studio
+timeline. They can open it and reply by email; only its owner can change or delete it. Sharing
+does not notify anyone: use *Email* to tell them.
+
+The Moments page
+~~~~~~~~~~~~~~~~
+
+*Moments* in the header opens the page, with two tabs:
+
+- *Saved Moments*: your own, each with its deployment, time, note and who it is shared with
+  ("private", named people, or everyone with access).
+- *Shared With Me*: other people's moments shared with you or with everyone, each with its owner.
+
+Moments are listed by their time along the track. When your moments span more than one deployment,
+a *Deployment* menu narrows the list to one. The tab and the deployment are kept in the page's
+address, so a link to the page opens the same view.
+
+Each moment has:
+
+- *Open* (or its title): the track page as saved, with the cursor, settings and camera. A moment on
+  a track that has since been re-exported opens the new run at the same time.
+- *Email*: see below.
+- *Edit* (your own only): the same form as on the track page, for the title, note and sharing.
+- *Delete* (your own only): asks first, then removes the moment for good, for the people it was
+  shared with too.
+
+The studio timeline
+~~~~~~~~~~~~~~~~~~~
+
+In the studio and full-screen views, the timeline marks this deployment's moments with small
+triangles along its top: blue for your own, pink for moments shared with you. Rest the pointer on a
+mark for its title; click it to move the cursor there. The click leaves the camera and settings as
+they are; use *Open* on the *Moments* page to return to the saved view. Moments saved on another run
+of the same deployment are marked at their time too, since the runs share the tag's timeline.
+
+Email
+~~~~~
+
+*Email* opens a new message in your mail program; the portal sends nothing itself. On your own
+moments it is addressed to the people the moment is shared with by name (none if it is shared only
+with everyone); on the *Shared With Me* tab it is addressed to the owner, as a reply. The subject is
+the title; the body has the note, the deployment and UTC time, and the link. From the track page the
+body also carries the readout's numbers when they fit, including the animal's position. The link
+opens only for people who can sign in to the viewer. If no mail program is set up on your computer,
+*Email* does nothing visible; use *Copy link* in the form instead and paste the link into a message.
+
+Storage and privacy
+~~~~~~~~~~~~~~~~~~~
+
+Moments and their notes are kept in the viewer's Cloudflare database under your sign-in email,
+behind the same Cloudflare Access sign-in as the viewer, until you delete them. Unlike the visit
+log, they are not deleted after 180 days. The visit log records that a moment was saved, shared or
+emailed, and how many people it was shared with, but not its title, note or addresses.

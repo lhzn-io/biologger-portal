@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router";
+import { GuideLink } from "../components/GuideLink";
 import MomentForm from "../components/MomentForm";
 import { Button, ErrorNote, Loading, Panel } from "../components/ui";
 import { EVERYONE, momentMailto, momentTime, useMomentActions, useMoments, type Moment, type MomentScope } from "../lib/moments";
@@ -85,7 +86,7 @@ export default function Moments() {
       )}
       <p className="text-xs text-muted">
         Moments and their notes are kept by this viewer under your sign-in email until you delete them, and only the
-        people you share one with can see it.
+        people you share one with can see it. <GuideLink to="viewer.html#saved-moments" />
       </p>
     </div>
   );

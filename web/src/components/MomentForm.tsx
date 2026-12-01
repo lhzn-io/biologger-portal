@@ -11,9 +11,12 @@ import {
   type Moment,
   type NewMoment,
 } from "../lib/moments";
+import { GuideLink } from "./GuideLink";
 import { Button } from "./ui";
 
 const input = "w-full rounded border border-line bg-surface px-2 py-1 text-sm text-ink";
+const EMAIL = /^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/;
+const MAX_SHARES = 20;
 
 /**
  * Saves a new moment (`draft`, read when Save is pressed, so it has the view at that time) or edits a saved one
@@ -49,6 +52,16 @@ export default function MomentForm({
 
   const save = async () => {
     setError(null);
+    // Checked here as well as by the Worker, so a first save never stores the moment and then fails on its shares.
+    const bad = splitEmails(emails).filter((e) => !EMAIL.test(e));
+    if (bad.length) {
+      setError(`Not an email address: ${bad.join(", ")}`);
+      return;
+    }
+    if (splitEmails(emails).length > MAX_SHARES) {
+      setError(`Share with at most ${MAX_SHARES} people by name`);
+      return;
+    }
     try {
       let m = saved;
       if (!m) {
@@ -122,6 +135,9 @@ export default function MomentForm({
         <Button kind="plain" onClick={onDone}>
           {saved ? "Done" : "Cancel"}
         </Button>
+        <span className="text-xs">
+          <GuideLink to="viewer.html#saved-moments" />
+        </span>
         {status && !error && <span className="text-xs text-ok">{status}</span>}
         {error && <span className="text-xs text-bad">{error}</span>}
       </div>
