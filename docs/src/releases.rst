@@ -8,6 +8,37 @@ viewer, the top right shows the snapshot time instead; hover over it to see the 
 each release is tagged in the repository
 (`releases on GitHub <https://github.com/lhzn-io/biologger-portal/releases>`_).
 
+.. _v0.4.5:
+
+0.4.5 (2026-12-01)
+------------------
+
+- **The overview shows reviewed tracks.** The landing map draws each deployment's reviewed track, with
+  its relief cropped around the shared and reviewed tracks. A box adds the latest run of each
+  deployment not yet reviewed, drawn faint and marked "not reviewed" in the table. The map frames the
+  tracks it draws and fits the screen at any width. The Moon column gives a deployment's first and
+  last nights when it lasted more than a day, and durations of a day or more read in days
+  (8d 0h 35m). See :doc:`viewer` ("Overview").
+- **Links keep working.** A link to a run that a re-export replaced opens its successor, as before; a
+  link to a run whose name is gone opens the deployment's reviewed track (else a shared run, else the
+  latest) with a note naming the linked run. An address that matches nothing shows a page that says
+  so, with links to the overview and the deployments.
+- **Two new deployments, not yet reviewed.** WHOI.002_20260626 and WHOI.001_20260728 (swordfish,
+  summer 2026). WHOI.002's accelerometer started 57 hours after release, so its track begins at the
+  release position 57 hours late and the pinned track stretches to make up the distance.
+  WHOI.001_20260728's tag moved twice on the fish, which the single attachment angle used here does
+  not follow, so its headings, and so its track, are unreliable until the moves are handled.
+- **ODBA-scaled speed.** New *dr_odba* and *pin_odba* runs move the animal through the water at its
+  ODBA (g) times 2.0 m/s, instead of the constant 1 m/s of every other run (biologger-sim 658c981).
+  The compare page labels them "ODBA-scaled speed" and draws them in blue. Not yet reviewed.
+- **Tracks in day files.** Tracks are stored and published as one file per UTC day
+  (``track-bundle-v2``), so a deployment of any length fits the host's 25 MiB per file, and sample
+  times stay exact past half a year.
+- **A faster compare page.** Ticking a run on or off adds or removes only its line; the pinned track
+  keeps the animal.
+- **Names in prompts.** On the hub, the box that adds the deployment and recovery teams' names to
+  prompts moved from the header into the Collect tray's Ask panel.
+
 .. _v0.4.4:
 
 0.4.4 (2026-11-30)
