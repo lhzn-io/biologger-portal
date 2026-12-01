@@ -112,10 +112,7 @@ export default function MomentForm({
         <p className="font-mono text-xs text-muted">Saved at {momentTime(saved.t)} UTC</p>
       ) : (
         at && (
-          <p className="text-xs text-muted">
-            At <span className="font-mono">{at}</span>, the cursor's time, kept when you press Save
-            {typedTitle == null ? "; the title follows it until you change the title" : ""}.
-          </p>
+          <p className="font-mono text-xs text-muted">At {at}</p>
         )
       )}
       <label className="block">
