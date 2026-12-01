@@ -5,6 +5,8 @@
  * the same equirectangular conversion biologger-sim uses (core/georef.py, R = 6371000 m).
  */
 
+import { ApiError, isMissing } from "../lib/api";
+import { hideColumns } from "../lib/hideColumns";
 import { resolve } from "../lib/mode";
 
 export const EARTH_RADIUS_M = 6371000;
@@ -208,7 +210,7 @@ export function parseTrack(manifest: TrackManifest, buffer: ArrayBuffer): Track 
       up: optional("current_up_m_s"),
     };
   }
-  return {
+  return hideColumns({
     manifest,
     count: n,
     t: col("t"),
@@ -230,12 +232,13 @@ export function parseTrack(manifest: TrackManifest, buffer: ArrayBuffer): Track 
     lat,
     lon,
     units: Object.fromEntries(manifest.columns.map((c) => [c.name, c.unit ?? ""])),
-  };
+  });
 }
 
 export async function loadTrack(depId: string, runId: string): Promise<Track> {
   const base = `/tracks/${encodeURIComponent(depId)}/${encodeURIComponent(runId)}`;
   const [mRes, dRes] = await Promise.all([fetch(resolve(`${base}/track.json`)), fetch(resolve(`${base}/track.f32`))]);
+  if (isMissing(mRes) || isMissing(dRes)) throw new ApiError(404, `track bundle not found (${depId}/${runId})`);
   if (!mRes.ok || !dRes.ok) throw new Error(`track bundle not available (${mRes.status}, ${dRes.status})`);
   const manifest = (await mRes.json()) as TrackManifest;
   const buffer = await dRes.arrayBuffer();

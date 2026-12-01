@@ -46,7 +46,8 @@ describe("resolveRun", () => {
     expect(resolveRun(renamed, "C", "pin_cur")).toEqual({ row: renamed[0], replaced: true });
     expect(resolveRun(renamed, "C", "20261119-001434_pin_cur")?.row.run_id).toBe("20261125-010000_pin_cur_necofs");
     expect(resolveRun(renamed, "D", "pin_cur")?.row.run_id).toBe("20261125-030000_pin_cur_hycom");
-    expect(resolveRun(renamed, "C", "dr_cur")).toBeNull();
+    // No run of the old name or its successors: the deployment's shared run, the newest of two.
+    expect(resolveRun(renamed, "C", "dr_cur")).toEqual({ row: renamed[1], replaced: true, gone: true });
     // While an old-named run is still there, the old name opens it.
     expect(resolveRun([...renamed, row("C", "20261119-001434_pin_cur", 1)], "C", "pin_cur")?.row.run_id).toBe("20261119-001434_pin_cur");
   });
@@ -61,15 +62,21 @@ describe("resolveRun", () => {
     expect(resolveRun(after, "E", legacy)).toEqual({ row: after[1], replaced: true });
     expect(resolveRun(after, "E", "Swordfish-E-postfacto")).toEqual({ row: after[1], replaced: true });
     expect(resolveRun(after, "F", "20261113-160825_WhaleShark-F-postfacto")?.row.run_id).toBe("20261120-202256_pin_cur");
-    // No reviewed track: nothing to open. Other unknown names are not redirected.
-    expect(resolveRun(after, "G", "Swordfish-G-postfacto")).toBeNull();
-    expect(resolveRun(after, "E", "nonsense")).toBeNull();
+    // No reviewed track: the shared run. Any other name that matches nothing: the reviewed track, marked gone.
+    expect(resolveRun(after, "G", "Swordfish-G-postfacto")).toEqual({ row: after[3], replaced: true, gone: true });
+    expect(resolveRun(after, "E", "nonsense")).toEqual({ row: after[1], replaced: true, gone: true });
     // While the post-facto run is still there, its link opens it.
     expect(resolveRun(tracks, "A", "Swordfish-A-postfacto")).toEqual({ row: tracks[0], replaced: false });
   });
   it("keeps deployments apart", () => {
     expect(resolveRun(tracks, "B", "pin_cur")?.row.deployment_id).toBe("B");
-    expect(resolveRun(tracks, "B", "dr")).toBeNull();
+    expect(resolveRun(tracks, "B", "dr")).toEqual({ row: tracks[5], replaced: true, gone: true });
+  });
+  it("opens the most recent run when nothing is reviewed or shared, and nothing without runs", () => {
+    const fresh = [row("H", "20261201-061624_dr"), row("H", "20261201-061937_pin")];
+    expect(resolveRun(fresh, "H", "20261201-062254_dr")).toEqual({ row: fresh[0], replaced: true });
+    expect(resolveRun(fresh, "H", "20261201-062254_pin_cur")).toEqual({ row: fresh[1], replaced: true, gone: true });
+    expect(resolveRun(fresh, "NOPE", "pin")).toBeNull();
   });
 });
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { elevationAt, type Dem } from "./dem";
+import { hideColumns } from "../lib/hideColumns";
 import { indexAt, parseTrack, strideIndices, toLatLon, type TrackManifest } from "./track";
 
 function bundle(n: number): [TrackManifest, ArrayBuffer] {
@@ -81,5 +82,18 @@ describe("DEM lookups", () => {
     expect(elevationAt(dem, 1.5, 0.5)).toBeCloseTo(-100); // center of the north-west cell
     expect(elevationAt(dem, 1, 1)).toBeCloseTo(-250); // middle of the four
     expect(Number.isNaN(elevationAt(dem, 5, 5))).toBe(true);
+  });
+});
+
+describe("hideColumns", () => {
+  it("keeps the columns readable but out of key enumeration", () => {
+    const track = hideColumns({ count: 2, north: new Float32Array([1, 2]), current: { east: new Float32Array([3, 4]), donor: "x" } });
+    expect(track.north[1]).toBe(2);
+    expect(track.current.east[0]).toBe(3);
+    expect(Object.keys(track)).toEqual(["count", "current"]);
+    expect(Object.keys(track.current)).toEqual(["donor"]);
+    const seen: string[] = [];
+    for (const k in track) seen.push(k);
+    expect(seen).toEqual(["count", "current"]);
   });
 });

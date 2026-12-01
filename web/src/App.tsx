@@ -9,6 +9,7 @@ import DeploymentPage from "./routes/DeploymentPage";
 import Deployments from "./routes/Deployments";
 import Matrix from "./routes/Matrix";
 import Overview from "./routes/Overview";
+import NotFound from "./routes/NotFound";
 import Placeholder from "./routes/Placeholder";
 import Register from "./routes/Register";
 import Runs from "./routes/Runs";
@@ -95,15 +96,15 @@ export default function App() {
           />
           <Route
             path="/runs"
-            element={published || !editor ? <Placeholder title="Not found" note="No page at this address." /> : <Runs />}
+            element={published || !editor ? <NotFound /> : <Runs />}
           />
           <Route
             path="/visitors"
             element={
-              published || !editor ? <Placeholder title="Not found" note="No page at this address." /> : <Visitors />
+              published || !editor ? <NotFound /> : <Visitors />
             }
           />
-          <Route path="*" element={<Placeholder title="Not found" note="No page at this address." />} />
+          <Route path="*" element={<NotFound />} />
         </Routes>
       </main>
       {published && (

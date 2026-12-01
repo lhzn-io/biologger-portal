@@ -5,6 +5,20 @@ The viewer's pages keep their text short and link here. This page explains what 
 how it is made. The method behind the tracks is in the biologger-sim documentation
 (`Tracks and ocean currents <../sim/tracks.html>`_).
 
+Overview
+--------
+
+The landing page draws one track per deployment on one map: the reviewed track, the one an editor chose
+for the deployment (:src:`web/src/routes/Overview.tsx`). The map frames the tracks it draws, 0.1 degree
+around them, and fits the screen. The relief under it is cropped around the shared and reviewed tracks
+only, so a run nobody has reviewed yet does not widen it.
+
+Deployments with no reviewed track yet are left off the map. When there are any, a box above the
+table, *Show deployments not yet reviewed*, adds each one's most recent run, drawn faint and marked "not
+reviewed" in the table; the box is kept in the page's link (``?unreviewed=1``). The map widens to take
+them in; such a run can reach past the relief, where it is drawn over the plain background. The published viewer has only the runs shared
+there, so it shows the box only for a deployment shared without a reviewed track.
+
 Track pages
 -----------
 
@@ -23,6 +37,10 @@ the position.
   (``sim_git_dirty``), so the commit alone does not reproduce the track;
 - "replacing <run>" when the link named an older run that a re-export has replaced (links resolve by
   run name);
+- a note naming the linked run when nothing of its name is left (every run of that name retired): the
+  page then shows the deployment's reviewed track, else a shared run, else its most recent run, so a
+  link to a deployment that has a track always opens one. A deployment that is not there, or has no
+  tracks, gets a "not found" page with links to the overview and the list of deployments;
 - a warning when the current correction did not converge (see
   `How the current enters a track <currents.html#how-the-current-enters-a-track>`_).
 
@@ -252,8 +270,8 @@ change between up and down is pinned by bisection to the second.
   "down" with the lit fraction.
 - On the overview, the *Moon* column: the phase on each night a deployment covers, at local solar
   midnight (by the release longitude), drawn with the lit side as seen from the northern hemisphere
-  (right while waxing); hover a disc for the date and lit fraction. A deployment longer than 12
-  nights shows 12, evenly spaced.
+  (right while waxing); hover a disc for the date and lit fraction. A deployment longer than a day
+  shows its first and last nights only, with the number of nights on hover.
 - The studio timeline's *moonlight* series (off until chosen): the lit fraction in percent while the
   moon is up, 0 while it is down.
 

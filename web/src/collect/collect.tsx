@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useRef, type RefObject } from "react";
 import { mountCollect } from "@lhzn-io/collect";
 import "@lhzn-io/collect/collect.css";
 import { isPublished } from "../lib/mode";
@@ -7,6 +7,15 @@ import { elementFor, promptSettings, register, titleFor } from "./registry";
 
 const SUGGEST_TO = import.meta.env.VITE_SUGGEST_MAILTO as string | undefined;
 let mounted = false;
+
+/**
+ * The hub's toggle for people's names in prompts, in the tray's ask panel beside Copy prompt (the tray takes HTML in
+ * its notes and builds them once, so the box keeps its state). The published snapshot has no names to include.
+ */
+const NAMES_ID = "collect-include-names";
+const NAMES_TOGGLE =
+  `<br><label class="ct-names" title="Deployment and recovery team names stay out of prompts unless included">` +
+  `<input type="checkbox" id="${NAMES_ID}"> Include the deployment and recovery team names</label>`;
 
 /** Mounts the tray once for the app. The prompt and image come from whatever the current page registered. */
 export function useCollectTray(): void {
@@ -35,10 +44,15 @@ export function useCollectTray(): void {
           question: "What stands out in these, and what would you check next?",
           askNote:
             "Paste the image and the prompt into the assistant you already use. The prompt carries these unpublished " +
-            "lab data to that assistant; the portal sends nothing itself. With nothing collected, the prompt covers the page.",
+            "lab data to that assistant; the portal sends nothing itself. With nothing collected, the prompt covers the page." +
+            (isPublished() ? "" : NAMES_TOGGLE),
         },
       },
     );
+    document.addEventListener("change", (e) => {
+      const t = e.target as HTMLInputElement | null;
+      if (t?.id === NAMES_ID) promptSettings.includePeople = t.checked;
+    });
   }, []);
 }
 
@@ -63,24 +77,10 @@ export function useCollectItem(id: string, title: string, text: () => string, el
   );
 }
 
-/** The header's "Collect" button and, on the hub, the toggle for people's names in prompts (the snapshot has none). */
+/** The header's "Collect" button. The toggle for people's names in prompts is in the tray's ask panel (hub only). */
 export function CollectControls() {
-  const [people, setPeople] = useState(promptSettings.includePeople);
   return (
     <span className="flex items-center gap-3 text-xs text-muted">
-      {!isPublished() && (
-        <label className="flex items-center gap-1" title="Deployment and recovery team names stay out of prompts unless included">
-          <input
-            type="checkbox"
-            checked={people}
-            onChange={(e) => {
-              promptSettings.includePeople = e.target.checked;
-              setPeople(e.target.checked);
-            }}
-          />
-          names in prompts
-        </label>
-      )}
       <button className="collect-open" id="collect-open" type="button" aria-controls="collect-tray" aria-expanded="false">
         Collect<span id="collect-count" />
       </button>

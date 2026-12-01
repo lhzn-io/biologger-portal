@@ -1,17 +1,20 @@
-import { lazy, Suspense, useMemo, useState } from "react";
-import { Link } from "react-router";
+import { lazy, Suspense, useMemo, useState, type CSSProperties } from "react";
+import { Link, useSearchParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Badge, ErrorNote, Loading } from "../components/ui";
 import { bytes, duration, TRACK_COLORS } from "../lib/format";
 import { isPublished } from "../lib/mode";
 import { useDeployments, useTracks } from "../lib/queries";
 import { trackHref } from "../lib/runLinks";
-import { oneTrackPerDeployment } from "../lib/shownTracks";
+import { overviewArea, overviewTracks } from "../lib/shownTracks";
 import { MoonGlyph } from "../components/MoonGlyph";
 import { loadDemFrom } from "../viewer/dem";
 import { nightPhases } from "../viewer/moon";
 
 const OverviewMap = lazy(() => import("../viewer/OverviewMap"));
+
+/** The table swatch of a track not yet reviewed, as faint as its line on the map. */
+const FADED_OPACITY = 0.4;
 
 /** Width over height of a lon/lat box as drawn (equirectangular at its mid latitude). */
 function aspectOf(west: number, south: number, east: number, north: number): number {
@@ -22,13 +25,57 @@ function aspectOf(west: number, south: number, east: number, north: number): num
 
 const day = (s: number | null) => (s == null ? "--" : new Date(s * 1000).toISOString().slice(0, 10));
 
+/**
+ * The Moon column: each night's phase for a deployment of a day or less, else the first and last nights with the
+ * count between them (every night's phase is on the track page's timeline).
+ */
+function MoonCell({ t0, t1, lon }: { t0: number | null; t1: number | null; lon: number | null }) {
+  const nights = nightPhases(t0, t1, lon);
+  if (t0 == null || t1 == null || t1 - t0 <= 86400 || nights.length < 2) {
+    return (
+      <>
+        {nights.map((n) => (
+          <MoonGlyph key={n.t} lit={n.lit} waxing={n.waxing} title={n.title} />
+        ))}
+      </>
+    );
+  }
+  const first = nights[0]!;
+  const last = nights[nights.length - 1]!;
+  const count = Math.round((last.t - first.t) / 86400) + 1;
+  return (
+    <span className="inline-flex items-center gap-1" title={`${count} nights`}>
+      <MoonGlyph lit={first.lit} waxing={first.waxing} title={first.title} />
+      <span className="text-xs text-muted">-</span>
+      <MoonGlyph lit={last.lit} waxing={last.waxing} title={last.title} />
+    </span>
+  );
+}
+
 /** Landing page: one track per deployment on one map (left), and the deployments with those tracks (right). */
 export default function Overview() {
   const deps = useDeployments();
   const tracks = useTracks();
   const [hover, setHover] = useState<string | null>(null);
-  // A deployment can have many runs; the overview shows one each (published, else the most recent).
-  const list = useMemo(() => oneTrackPerDeployment(tracks.data ?? []), [tracks.data]);
+  const [params, setParams] = useSearchParams();
+  const showUnreviewed = params.get("unreviewed") === "1";
+  // A deployment can have many runs; the overview shows its reviewed one. Deployments with none reviewed yet are
+  // drawn (their most recent run, faded) only on request, after the reviewed ones so those keep their colors.
+  const split = useMemo(() => overviewTracks(tracks.data ?? []), [tracks.data]);
+  const list = useMemo(
+    () => (showUnreviewed ? [...split.reviewed, ...split.unreviewed] : split.reviewed),
+    [split, showUnreviewed],
+  );
+  const faded = useMemo(() => list.map((t) => !t.published), [list]);
+  const toggleUnreviewed = (on: boolean) =>
+    setParams(
+      (p) => {
+        if (on) p.set("unreviewed", "1");
+        else p.delete("unreviewed");
+        return p;
+      },
+      { replace: true },
+    );
   const colors = useMemo(() => list.map((_, k) => TRACK_COLORS[k % TRACK_COLORS.length]!), [list]);
   const hrefs = useMemo(() => list.map((t) => trackHref(tracks.data ?? [], t)), [list, tracks.data]);
   const dem = useQuery({
@@ -39,13 +86,9 @@ export default function Overview() {
     retry: 0,
   });
 
-  // The map's shape follows the area it shows: the DEM crop, or the tracks' extent until it loads.
-  const aspect = useMemo(() => {
-    if (dem.data) return aspectOf(...dem.data.meta.bounds);
-    const lats = list.flatMap((t) => t.bounds.lat ?? []);
-    const lons = list.flatMap((t) => t.bounds.lon ?? []);
-    return lats.length ? aspectOf(Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)) : 1;
-  }, [dem.data, list]);
+  // The map's box takes the shape of the area the map shows (lib/shownTracks.ts overviewArea), so the relief fills it.
+  const area = useMemo(() => overviewArea(list, dem.data?.meta.bounds ?? null), [dem.data, list]);
+  const aspect = area ? aspectOf(...area) : 1;
 
   if (deps.isLoading) return <Loading what="the catalog" />;
   if (deps.error) return <ErrorNote error={deps.error} />;
@@ -60,9 +103,12 @@ export default function Overview() {
 
   return (
     <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
+      {/* The box keeps the map's aspect and fits the viewport: as wide as the column allows (all of it on a narrow
+          screen, 45% beside the table), but no wider than the viewport's height below the header times the aspect,
+          so a tall area does not run off the screen. */}
       <div
-        className="w-full overflow-hidden rounded-lg border border-line bg-panel lg:sticky lg:top-4 lg:h-[calc(100vh-6.5rem)] lg:w-auto lg:max-w-[45%] lg:flex-none"
-        style={{ aspectRatio: String(aspect) }}
+        className="mx-auto w-[min(100%,calc((100vh_-_6.5rem)*var(--map-aspect)))] flex-none overflow-hidden rounded-lg border border-line bg-panel lg:sticky lg:top-4 lg:mx-0 lg:w-[min(45%,calc((100vh_-_6.5rem)*var(--map-aspect)))]"
+        style={{ aspectRatio: String(aspect), "--map-aspect": String(aspect) } as CSSProperties}
       >
         {list.length === 0 ? (
           <p className="p-4 text-sm text-muted">No track bundles yet.</p>
@@ -72,7 +118,7 @@ export default function Overview() {
           </p>
         ) : (
           <Suspense fallback={<p className="p-4 text-sm text-muted">Loading the map...</p>}>
-            <OverviewMap tracks={list} colors={colors} hrefs={hrefs} dem={dem.data ?? null} highlight={hover} onHover={setHover} />
+            <OverviewMap tracks={list} colors={colors} hrefs={hrefs} faded={faded} area={area} dem={dem.data ?? null} highlight={hover} onHover={setHover} />
           </Suspense>
         )}
       </div>
@@ -92,6 +138,12 @@ export default function Overview() {
             </div>
           ))}
         </dl>
+        {split.unreviewed.length > 0 && (
+          <label className="flex items-center gap-2 text-sm" title="Their most recent run, drawn faint">
+            <input type="checkbox" checked={showUnreviewed} onChange={(e) => toggleUnreviewed(e.target.checked)} />
+            Show deployments not yet reviewed ({split.unreviewed.length}), faded
+          </label>
+        )}
         {dem.error && <p className="text-xs text-muted">Map shown without relief: {dem.error.message}</p>}
 
         <section className="overflow-x-auto rounded-lg border border-line bg-panel">
@@ -113,6 +165,7 @@ export default function Overview() {
             <tbody>
               {rows.map((d) => {
                 const t = trackOf(d.id);
+                const pending = !t && split.unreviewed.some((u) => u.deployment_id === d.id);
                 const lit = hover === d.id;
                 return (
                   <tr
@@ -122,7 +175,12 @@ export default function Overview() {
                     onMouseLeave={() => t && setHover(null)}
                   >
                     <td className="py-1.5 pl-3">
-                      {t && <i className="inline-block h-1 w-4 align-middle" style={{ background: t.color }} />}
+                      {t && (
+                        <i
+                          className="inline-block h-1 w-4 align-middle"
+                          style={{ background: t.color, opacity: t.track.published ? 1 : FADED_OPACITY }}
+                        />
+                      )}
                     </td>
                     <td className="pr-4 font-mono whitespace-nowrap">
                       <Link to={`/deployments/${encodeURIComponent(d.id)}`} className="text-accent hover:underline">
@@ -135,9 +193,7 @@ export default function Overview() {
                     <td className="pr-4 font-mono whitespace-nowrap">{day(d.time_start_utc)}</td>
                     <td className="pr-4 whitespace-nowrap">{duration(d.time_start_utc, d.time_end_utc)}</td>
                     <td className="pr-4 whitespace-nowrap">
-                      {nightPhases(d.time_start_utc, d.time_end_utc, d.start_lon).map((n) => (
-                        <MoonGlyph key={n.t} lit={n.lit} waxing={n.waxing} title={n.title} />
-                      ))}
+                      <MoonCell t0={d.time_start_utc} t1={d.time_end_utc} lon={d.start_lon} />
                     </td>
                     <td className="pr-4 whitespace-nowrap">
                       {t ? (
@@ -148,9 +204,14 @@ export default function Overview() {
                         >
                           {t.track.track_model}
                         </Link>
+                      ) : pending ? (
+                        <span className="text-muted" title="No reviewed track yet; tick the box above the table to draw its latest run">
+                          not reviewed
+                        </span>
                       ) : (
                         <span className="text-muted">--</span>
                       )}
+                      {t && !t.track.published && <span className="ml-1 text-xs text-muted">not reviewed</span>}
                     </td>
                     <td className="pr-3">{d.last_validation ? <Badge tone={d.last_validation}>{d.last_validation}</Badge> : "--"}</td>
                   </tr>

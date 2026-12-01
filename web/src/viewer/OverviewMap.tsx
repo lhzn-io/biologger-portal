@@ -5,24 +5,42 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import type { FeatureCollection } from "geojson";
 import { reliefCanvas, type Dem } from "./dem";
 import { Credits, Legend } from "./Legend";
+import type { Box } from "../lib/shownTracks";
 import type { TrackRow } from "../lib/types";
 
-/** Line width and opacity: the highlighted deployment's track stands out, the others recede. */
+/** Opacity of a track not yet reviewed, and of the others while one deployment is highlighted. */
+const FADED = 0.4;
+const RECEDED = 0.35;
+const RECEDED_FADED = 0.15;
+
+
+/**
+ * Line width and opacity: tracks not yet reviewed are faint; the highlighted deployment's track stands out at full
+ * strength and the others recede.
+ */
 function emphasize(m: maplibregl.Map, id: string | null) {
   if (!m.getLayer("tracks")) return;
   const hit: ExpressionSpecification = ["==", ["get", "deployment_id"], id ?? ""];
+  const faded: ExpressionSpecification = ["==", ["get", "faded"], true];
   m.setPaintProperty("tracks", "line-width", id ? ["case", hit, 5, 2] : 2.5);
-  m.setPaintProperty("tracks", "line-opacity", id ? ["case", hit, 1, 0.35] : 1);
+  m.setPaintProperty(
+    "tracks",
+    "line-opacity",
+    id ? ["case", hit, 1, faded, RECEDED_FADED, RECEDED] : ["case", faded, FADED, 1],
+  );
 }
 
 /**
  * Every track on one north-up map, over the overview DEM crop. A click opens a track; hovering one reports its
- * deployment (onHover), and `highlight` emphasizes a deployment's track (from the table beside the map).
+ * deployment (onHover), and `highlight` emphasizes a deployment's track (from the table beside the map). Tracks
+ * flagged in `faded` (not yet reviewed) are drawn faint.
  */
 export default function OverviewMap({
   tracks,
   colors,
   hrefs,
+  faded,
+  area,
   dem,
   highlight,
   onHover,
@@ -31,6 +49,10 @@ export default function OverviewMap({
   colors: string[];
   /** Each track's page (lib/runLinks.ts), in the order of `tracks`. */
   hrefs: string[];
+  /** Per track, in the order of `tracks`: drawn faint (not yet reviewed). */
+  faded?: boolean[];
+  /** The area to fit (lib/shownTracks.ts overviewArea); its box has the same shape. */
+  area: Box | null;
   dem: Dem | null;
   highlight: string | null;
   onHover: (deploymentId: string | null) => void;
@@ -48,17 +70,17 @@ export default function OverviewMap({
   }, [onHover, highlight]);
 
   useEffect(() => {
-    if (!box.current || tracks.length === 0) return;
-    const lats = tracks.flatMap((t) => t.bounds.lat ?? []);
-    const lons = tracks.flatMap((t) => t.bounds.lon ?? []);
+    if (!box.current || tracks.length === 0 || !area) return;
+    const bounds: [[number, number], [number, number]] = [
+      [area[0], area[1]],
+      [area[2], area[3]],
+    ];
+    const padding = 0; // the area has its own margin (lib/shownTracks.ts AREA_MARGIN_DEG)
     const m = new maplibregl.Map({
       container: box.current,
       style: { version: 8, sources: {}, layers: [{ id: "bg", type: "background", paint: { "background-color": "#0b1220" } }] },
-      bounds: [
-        [Math.min(...lons), Math.min(...lats)],
-        [Math.max(...lons), Math.max(...lats)],
-      ],
-      fitBoundsOptions: { padding: 40 },
+      bounds,
+      fitBoundsOptions: { padding },
       attributionControl: false, // the credits sit behind the (i) instead
       canvasContextAttributes: { preserveDrawingBuffer: true },
       // A plan view, north up: tilting a flat relief image only looks like a broken 3D view (3D is the track page's).
@@ -72,6 +94,17 @@ export default function OverviewMap({
     m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
     m.addControl(new maplibregl.ScaleControl({ unit: "metric" }), "bottom-left");
     map.current = m;
+    // The box can change size after the map is made (the page's layout settling, a window resize, a phone turned):
+    // refit the tracks to it, until the viewer pans or zooms.
+    let moved = false;
+    m.on("movestart", (e) => {
+      if ((e as { originalEvent?: unknown }).originalEvent) moved = true;
+    });
+    const resized = new ResizeObserver(() => {
+      m.resize();
+      if (!moved) m.fitBounds(bounds, { padding, animate: false });
+    });
+    resized.observe(box.current);
     m.on("load", async () => {
       if (dem) {
         const [w, s, e, n] = dem.meta.bounds;
@@ -93,7 +126,7 @@ export default function OverviewMap({
           const f = res.ok ? await res.json() : null;
           if (!f) return null;
           const feature = f.type === "FeatureCollection" ? f.features[0] : f;
-          return { ...feature, properties: { ...feature.properties, deployment_id: t.deployment_id, href: hrefs[k], color: colors[k] } };
+          return { ...feature, properties: { ...feature.properties, deployment_id: t.deployment_id, href: hrefs[k], color: colors[k], faded: faded?.[k] ?? false } };
         }),
       );
       const data: FeatureCollection = { type: "FeatureCollection", features: features.filter(Boolean) };
@@ -115,10 +148,11 @@ export default function OverviewMap({
       });
     });
     return () => {
+      resized.disconnect();
       map.current = null;
       m.remove();
     };
-  }, [tracks, colors, hrefs, dem, navigate]);
+  }, [tracks, colors, hrefs, faded, area, dem, navigate]);
 
   return (
     <div className="relative h-full w-full">
