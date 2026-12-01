@@ -1,10 +1,11 @@
 # Copyright (c) 2026 Long Horizon Observatory
 # Licensed under the Apache License, Version 2.0. See LICENSE file for details.
 
-"""Track bundles (``track-bundle-v1`` from ``biologger-sim export-track``).
+"""Track bundles (``track-bundle-v1`` and ``-v2`` from ``biologger-sim export-track``).
 
-``/tracks/{deployment}/{run}/track.json|track.f32|track.geojson`` serves only files of a bundle the
-catalog knows, so no other path under the datasets folder is reachable.
+``/tracks/{deployment}/{run}/track.json|track.f32|track.geojson`` and, for v2,
+``/tracks/{deployment}/{run}/samples/<yyyy-mm-dd>.f32`` serve only files of a bundle the catalog
+knows, so no other path under the datasets folder is reachable.
 """
 
 from typing import Annotated, Any
@@ -14,6 +15,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 from ..auth import User, require_editor, require_user
+from ..bundle import CHUNK_NAME
 from ..db import Catalog, loads, utcnow
 
 router = APIRouter(tags=["tracks"])
@@ -96,10 +98,22 @@ def set_shared(cat: Catalog, dep_id: str, run_id: str, shared: bool, actor: str)
     return True
 
 
+@router.get("/tracks/{dep_id}/{run_id}/samples/{name}", include_in_schema=False)
+def bundle_chunk(dep_id: str, run_id: str, name: str, request: Request, _: Reader) -> FileResponse:
+    """A track-bundle-v2 sample chunk."""
+    if not CHUNK_NAME.match(name):
+        raise HTTPException(status_code=404)
+    return _bundle_path(request, dep_id, run_id, f"samples/{name}", "application/octet-stream")
+
+
 @router.get("/tracks/{dep_id}/{run_id}/{name}", include_in_schema=False)
 def bundle_file(dep_id: str, run_id: str, name: str, request: Request, _: Reader) -> FileResponse:
     if name not in BUNDLE_FILES:
         raise HTTPException(status_code=404)
+    return _bundle_path(request, dep_id, run_id, name, BUNDLE_FILES[name])
+
+
+def _bundle_path(request: Request, dep_id: str, run_id: str, name: str, media_type: str) -> FileResponse:
     row = request.app.state.catalog.one(
         "SELECT path FROM track WHERE deployment_id=? AND run_id=?", (dep_id, run_id)
     )
@@ -110,6 +124,4 @@ def bundle_file(dep_id: str, run_id: str, name: str, request: Request, _: Reader
     if not path.is_relative_to(root) or not path.is_file():
         raise HTTPException(status_code=404)
     # Bundles never change once written (a re-export is a new run), so browsers may cache them.
-    return FileResponse(
-        path, media_type=BUNDLE_FILES[name], headers={"Cache-Control": "private, max-age=86400"}
-    )
+    return FileResponse(path, media_type=media_type, headers={"Cache-Control": "private, max-age=86400"})

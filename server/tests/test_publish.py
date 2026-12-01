@@ -139,3 +139,34 @@ def test_publishes_a_track_with_no_dem_without_terrain(settings: Settings, tmp_p
     assert terrain == {"detail": "WHOI.900_20250101 has no DEM dataset assigned"}
     assert not (data / "terrain/WHOI.900_20250101/run-1/elevation.bin").exists()
     assert len(m["tracks"]) == 1
+
+
+def as_v2(settings: Settings) -> None:
+    """Rewrites the fixture's WHOI.900 run-1 as a track-bundle-v2 (one day chunk)."""
+    import shutil
+
+    folder = settings.datasets_root / "WHOI.900_20250101" / "tracks" / "run-1"
+    shutil.rmtree(folder)
+    write_track(folder, "WHOI.900_20250101", "run-1", schema="track-bundle-v2")
+
+
+def test_publishes_the_day_chunks_of_a_v2_bundle(settings: Settings, tmp_path: Path) -> None:
+    as_v2(settings)
+    client = ready_client(settings)
+    out = tmp_path / "pub"
+    m = run_publish(client, settings, out)
+    run = out / "data/v1/tracks/WHOI.900_20250101/run-1"
+    assert (run / "samples/2025-01-01.f32").stat().st_size == 8 * 4 * 4
+    assert not (run / "track.f32").exists()
+    assert "data/v1/tracks/WHOI.900_20250101/run-1/samples/2025-01-01.f32" in m["files"]
+
+
+def test_refuses_a_file_over_the_hosts_limit(
+    settings: Settings, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import biologger_portal.publish as pub
+
+    client = ready_client(settings)
+    monkeypatch.setattr(pub, "PUBLISH_MAX_BYTES", 100)  # the fixture's track.f32 is 128 bytes
+    with pytest.raises(PublishError, match="25 MiB"):
+        run_publish(client, settings, tmp_path / "pub")

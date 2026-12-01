@@ -24,7 +24,10 @@ export interface TrackManifest {
   t0: number;
   rate_hz: number;
   count: number;
-  columns: { name: string; unit?: string; offset_bytes: number }[];
+  /** Column order (v2: within each chunk); v1 gives each column's byte offset in track.f32. */
+  columns: { name: string; unit?: string; offset_bytes?: number }[];
+  /** track-bundle-v2: the samples in files of one UTC day (or a part of one), each with its own t0. */
+  data?: { chunks?: TrackChunk[] };
   bounds: { lat: [number, number]; lon: [number, number]; depth_m: [number, number] };
   provenance: { sim_git_commit: string; sim_git_dirty: boolean };
   /** The ordered steps that made the track (biologger-sim core/provenance.py); absent in older bundles. */
@@ -39,6 +42,16 @@ export interface TrackManifest {
     sim_commit_on_remote: boolean | null;
     sim_dirty: boolean | null;
   } | null;
+}
+
+/** One sample file of a track-bundle-v2: `count` samples from index `start`, `t` relative to its own `t0`. */
+export interface TrackChunk {
+  file: string;
+  start: number;
+  count: number;
+  t0: number;
+  bytes: number;
+  sha256: string;
 }
 
 export interface PipelineStep {
@@ -96,8 +109,8 @@ interface TrackAccel {
 export interface Track {
   manifest: TrackManifest;
   count: number;
-  /** Seconds since manifest.t0. */
-  t: Float32Array;
+  /** Seconds since manifest.t0: Float64 (exact over a year at 1 Hz); Float32 in hand-built test tracks. */
+  t: Float64Array | Float32Array;
   north: Float32Array;
   east: Float32Array;
   depth: Float32Array;
@@ -163,13 +176,36 @@ function readAccel(optional: (...names: string[]) => Float32Array | null, units:
 /** m/s^2 per g. */
 const STANDARD_GRAVITY = 9.80665;
 
-export function parseTrack(manifest: TrackManifest, buffer: ArrayBuffer): Track {
+/**
+ * A track from its manifest and samples: a track-bundle-v1's one track.f32 buffer, or a track-bundle-v2's chunk
+ * buffers in the manifest's `data.chunks` order (each column blocks of its own `count`, `t` relative to its `t0`).
+ */
+export function parseTrack(manifest: TrackManifest, source: ArrayBuffer | ArrayBuffer[]): Track {
   const n = manifest.count;
+  const index = (name: string) => manifest.columns.findIndex((x) => x.name === name);
+  const chunks = Array.isArray(source) ? (manifest.data?.chunks ?? []) : null;
+  if (chunks && chunks.length !== (source as ArrayBuffer[]).length) throw new Error("track.json and the chunks disagree");
   const col = (name: string): Float32Array => {
-    const c = manifest.columns.find((x) => x.name === name);
-    if (!c) return new Float32Array(n).fill(NaN);
-    // Copy out of the shared buffer so each column is aligned and independent.
-    return new Float32Array(buffer.slice(c.offset_bytes, c.offset_bytes + n * 4));
+    const k = index(name);
+    if (k < 0) return new Float32Array(n).fill(NaN);
+    if (!chunks) {
+      // Copy out of the shared buffer so each column is aligned and independent.
+      const at = manifest.columns[k]!.offset_bytes ?? k * n * 4;
+      return new Float32Array((source as ArrayBuffer).slice(at, at + n * 4));
+    }
+    const out = new Float32Array(n);
+    chunks.forEach((c, j) => out.set(new Float32Array((source as ArrayBuffer[])[j]!, k * c.count * 4, c.count), c.start));
+    return out;
+  };
+  /** Seconds since manifest.t0, in Float64: v2 keeps each chunk's t relative to its own start. */
+  const time = (): Float64Array => {
+    const local = col("t");
+    const t = Float64Array.from(local);
+    for (const c of chunks ?? []) {
+      const shift = c.t0 - manifest.t0;
+      for (let i = c.start; i < c.start + c.count; i++) t[i] = local[i]! + shift;
+    }
+    return t;
   };
   /** A column the exporter may not write yet: the first of `names` present, or null. */
   const optional = (...names: string[]): Float32Array | null => {
@@ -213,7 +249,7 @@ export function parseTrack(manifest: TrackManifest, buffer: ArrayBuffer): Track 
   return hideColumns({
     manifest,
     count: n,
-    t: col("t"),
+    t: time(),
     north,
     east,
     depth: col("depth_m"),
@@ -235,15 +271,29 @@ export function parseTrack(manifest: TrackManifest, buffer: ArrayBuffer): Track 
   });
 }
 
+/** Loads a bundle: track.json, then its samples (track.f32 for v1; the day chunks for v2, fetched together). */
 export async function loadTrack(depId: string, runId: string): Promise<Track> {
   const base = `/tracks/${encodeURIComponent(depId)}/${encodeURIComponent(runId)}`;
-  const [mRes, dRes] = await Promise.all([fetch(resolve(`${base}/track.json`)), fetch(resolve(`${base}/track.f32`))]);
-  if (isMissing(mRes) || isMissing(dRes)) throw new ApiError(404, `track bundle not found (${depId}/${runId})`);
-  if (!mRes.ok || !dRes.ok) throw new Error(`track bundle not available (${mRes.status}, ${dRes.status})`);
+  const notFound = () => new ApiError(404, `track bundle not found (${depId}/${runId})`);
+  const mRes = await fetch(resolve(`${base}/track.json`));
+  if (isMissing(mRes)) throw notFound();
+  if (!mRes.ok) throw new Error(`track bundle not available (${mRes.status})`);
   const manifest = (await mRes.json()) as TrackManifest;
-  const buffer = await dRes.arrayBuffer();
-  if (buffer.byteLength < manifest.columns.length * manifest.count * 4) throw new Error("track.f32 is shorter than track.json says");
-  return parseTrack(manifest, buffer);
+  const chunks = manifest.data?.chunks;
+  const files = chunks ? chunks.map((c) => c.file) : ["track.f32"];
+  const responses = await Promise.all(files.map((f) => fetch(resolve(`${base}/${f}`))));
+  if (responses.some(isMissing)) throw notFound();
+  const failed = responses.find((r) => !r.ok);
+  if (failed) throw new Error(`track bundle not available (${failed.status})`);
+  const buffers = await Promise.all(responses.map((r) => r.arrayBuffer()));
+  if (!chunks) {
+    if (buffers[0]!.byteLength < manifest.columns.length * manifest.count * 4) throw new Error("track.f32 is shorter than track.json says");
+    return parseTrack(manifest, buffers[0]!);
+  }
+  chunks.forEach((c, j) => {
+    if (buffers[j]!.byteLength !== c.bytes) throw new Error(`${c.file} is not the size track.json says`);
+  });
+  return parseTrack(manifest, buffers);
 }
 
 /** Unix seconds of sample i. */

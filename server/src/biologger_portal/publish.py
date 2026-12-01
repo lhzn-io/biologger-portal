@@ -33,13 +33,14 @@ from pathlib import Path
 from typing import Any
 
 from . import __version__
+from .bundle import PUBLISH_MAX_BYTES, data_files
 from .db import Catalog, loads, utcnow
 from .metadata import PERSON_FIELDS
 from .scanner import MATRIX_KINDS, PRODUCT_KINDS
 from .topobathy import TopobathyProxy, bbox_param, overview_area, track_bbox
 
 BASE = "data/v1"
-BUNDLE_FILES = ("track.json", "track.f32", "track.geojson")
+BUNDLE_FILES = ("track.json", "track.geojson")
 
 
 class PublishError(Exception):
@@ -176,9 +177,20 @@ def publish(catalog: Catalog, root: Path, out_dir: Path, proxy: TopobathyProxy, 
         src = root / t["path"]
         dest = data / "tracks" / dep / run
         dest.mkdir(parents=True, exist_ok=True)
-        for name in BUNDLE_FILES:
+        try:
+            names = [*BUNDLE_FILES, *data_files(json.loads((src / "track.json").read_text()))]
+        except (OSError, ValueError) as exc:
+            raise PublishError(f"{t['path']}/track.json cannot be read: {exc}") from exc
+        for name in names:
             if not (src / name).is_file():
                 raise PublishError(f"{t['path']}/{name} is missing on disk")
+            size = (src / name).stat().st_size
+            if size > PUBLISH_MAX_BYTES:
+                raise PublishError(
+                    f"{t['path']}/{name} is {size:,} bytes, over the published viewer's 25 MiB per file; "
+                    "re-export the run with biologger-sim's track-bundle-v2 (day chunks)"
+                )
+            (dest / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(src / name, dest / name)
         if not t["dem_dataset"]:
             # The viewer reads "detail" as the reason there is no terrain (as the hub's 404 says).

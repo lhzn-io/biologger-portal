@@ -12,12 +12,14 @@ canceled, requeued or finished, its calls get 409 and it should stop.
 import hashlib
 import hmac
 import shutil
+from pathlib import Path
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import FileResponse, PlainTextResponse
 from pydantic import BaseModel, Field
 
+from ..bundle import CHUNK_NAME
 from ..db import Catalog
 from ..scanner import scan
 from ..sim_config import input_name
@@ -144,6 +146,21 @@ async def put_bundle_file(job_id: int, name: str, request: Request, runner: Runn
         raise HTTPException(status_code=422, detail=f"bundle files are {', '.join(BUNDLE_FILES)}")
     held(request, job_id, runner)
     folder = staging_dir(request.app.state.settings.portal_dir, job_id)
+    return await _receive(request, folder, name)
+
+
+@router.put("/jobs/{job_id}/bundle/samples/{name}")
+async def put_bundle_chunk(job_id: int, name: str, request: Request, runner: Runner) -> dict[str, Any]:
+    """A track-bundle-v2 sample chunk (samples/<yyyy-mm-dd>.f32)."""
+    if not CHUNK_NAME.match(name):
+        raise HTTPException(status_code=422, detail="sample chunks are samples/<yyyy-mm-dd>[-<k>].f32")
+    held(request, job_id, runner)
+    folder = staging_dir(request.app.state.settings.portal_dir, job_id) / "samples"
+    received = await _receive(request, folder, name)
+    return {**received, "name": f"samples/{name}"}
+
+
+async def _receive(request: Request, folder: Path, name: str) -> dict[str, Any]:
     folder.mkdir(parents=True, exist_ok=True)
     size = 0
     with (folder / f"{name}.part").open("wb") as out:

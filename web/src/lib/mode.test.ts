@@ -15,6 +15,9 @@ describe("snapshotPath", () => {
     );
     expect(snapshotPath("/api/terrain/overview")).toBe("/data/v1/terrain/overview/terrain.json");
     expect(snapshotPath("/tracks/WHOI.001_20250827/run-1/track.f32")).toBe("/data/v1/tracks/WHOI.001_20250827/run-1/track.f32");
+    expect(snapshotPath("/tracks/WHOI.002_20260626/run-2/samples/2026-06-29.f32")).toBe(
+      "/data/v1/tracks/WHOI.002_20260626/run-2/samples/2026-06-29.f32",
+    );
     expect(snapshotPath("/data/v1/terrain/overview/elevation.bin")).toBe("/data/v1/terrain/overview/elevation.bin");
   });
 
