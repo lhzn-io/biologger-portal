@@ -178,9 +178,10 @@ export default function Scene3D({
 }) {
   const box = useRef<HTMLDivElement>(null);
   const state = useRef<SceneState | null>(null);
-  // The scene is rebuilt when the set of other tracks changes, not when the array is recreated.
+  // The other tracks are redrawn when their set changes, not when the array is recreated (see the effect after the
+  // build).
   const othersRef = useRef(others);
-  // Declared before the scene's build effect, so the build reads the latest list.
+  // Declared before the effects that read it, so they see the latest list.
   useEffect(() => {
     othersRef.current = others;
   }, [others]);
@@ -329,35 +330,8 @@ export default function Scene3D({
     const arrows = track.current ? new CurrentArrowLayer(track, S, dem, lineIdx) : null;
     if (arrows) scene.add(arrows.group);
 
-    // Other reconstructions: thinner, one color each, and a dot at the cursor time.
-    const otherMats: LineMaterial[] = [];
-    const otherStates: OtherState[] = (othersRef.current ?? []).map((o) => {
-      const idx = strideIndices(o.track.count, LINE_POINTS);
-      const geo = new LineGeometry();
-      geo.setPositions(linePositions(o.track, idx, exag));
-      const mat = new LineMaterial({ color: new THREE.Color(o.color).getHex(), linewidth: 1.6, worldUnits: false });
-      const l = new Line2(geo, mat);
-      if (o.dashed) {
-        // Dashes in scene units, scaled to the track's extent so a whole track shows a few hundred of them.
-        geo.computeBoundingSphere();
-        const r = geo.boundingSphere?.radius ?? 1;
-        mat.dashed = true;
-        mat.dashSize = r / 60;
-        mat.gapSize = r / 100;
-        l.computeLineDistances();
-      }
-      otherMats.push(mat);
-      scene.add(l);
-      // Drawn over the terrain and lines, with a dark outline, so it shows wherever the track runs.
-      const dot = new THREE.Group();
-      const ring = new THREE.Mesh(new THREE.SphereGeometry(1.35, 16, 12), new THREE.MeshBasicMaterial({ color: 0x0b1220, depthTest: false }));
-      const fill = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), new THREE.MeshBasicMaterial({ color: o.color, depthTest: false }));
-      ring.renderOrder = 10;
-      fill.renderOrder = 11;
-      dot.add(ring, fill);
-      scene.add(dot);
-      return { track: o.track, line: l, dashed: !!o.dashed, idx, stride: idx, win: null, dot, at: 0 };
-    });
+    // Other reconstructions are added by their own effect below, so ticking one does not rebuild the scene.
+    const otherStates: OtherState[] = [];
 
     // The animal, built at unit length with the head along -z (north at heading 0) and the back along +y, and
     // scaled every frame (see the loop). Until the species model loads, or without one, an elongated cone with a
@@ -412,7 +386,7 @@ export default function Scene3D({
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       lineMat.resolution.set(w, h);
-      for (const m of otherMats) m.resolution.set(w, h);
+      for (const o of state.current?.others ?? []) (o.line.material as LineMaterial).resolution.set(w, h);
     };
     resize();
     const ro = new ResizeObserver(resize);
@@ -739,9 +713,35 @@ export default function Scene3D({
       renderer.domElement.remove();
       state.current = null;
     };
-    // Exaggeration and cursor have their own effects below; rebuilding for them would reset the camera.
+    // Exaggeration, cursor and the other tracks have their own effects below; rebuilding for them would reset the
+    // camera and redo the terrain, the track and its arrows.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [track, dem, othersKey]);
+  }, [track, dem]);
+
+  // Other reconstructions (the compare page): added to the built scene and removed again when the set changes, so
+  // ticking one costs its own line only, not a rebuild of the terrain, the track and its arrows.
+  useEffect(() => {
+    const st = state.current;
+    if (!st) return;
+    const el = st.renderer.domElement;
+    const added = (othersRef.current ?? []).map((o) => buildOther(o, st.exag, el.clientWidth || 600, el.clientHeight || 400));
+    for (const o of added) st.scene.add(o.line, o.dot);
+    st.others = added;
+    placeMarker(st, track, dem, st.cursor);
+    return () => {
+      for (const o of added) {
+        st.scene.remove(o.line, o.dot);
+        o.line.geometry.dispose();
+        (o.line.material as LineMaterial).dispose();
+        o.dot.traverse((x) => {
+          const m = x as THREE.Mesh;
+          m.geometry?.dispose();
+          (m.material as THREE.Material | undefined)?.dispose();
+        });
+      }
+      if (state.current === st) st.others = [];
+    };
+  }, [othersKey, track, dem]);
 
   // Vertical exaggeration: rescale terrain, track and marker in place, keeping the view anchored.
   useEffect(() => {
@@ -876,6 +876,33 @@ function placeMarker(st: SceneState, track: Track, dem: Dem | null, at: number) 
     o.dot.visible = p.every(Number.isFinite);
     if (o.dot.visible) o.dot.position.set(p[0]!, p[1]!, p[2]!);
   }
+}
+
+/** One other reconstruction: a thinner line in its color (dashed for dead reckoning) and a dot at the cursor time. */
+function buildOther(o: OtherTrack, exag: number, w: number, h: number): OtherState {
+  const idx = strideIndices(o.track.count, LINE_POINTS);
+  const geo = new LineGeometry();
+  geo.setPositions(linePositions(o.track, idx, exag));
+  const mat = new LineMaterial({ color: new THREE.Color(o.color).getHex(), linewidth: 1.6, worldUnits: false });
+  mat.resolution.set(w, h);
+  const l = new Line2(geo, mat);
+  if (o.dashed) {
+    // Dashes in scene units, scaled to the track's extent so a whole track shows a few hundred of them.
+    geo.computeBoundingSphere();
+    const r = geo.boundingSphere?.radius ?? 1;
+    mat.dashed = true;
+    mat.dashSize = r / 60;
+    mat.gapSize = r / 100;
+    l.computeLineDistances();
+  }
+  // Drawn over the terrain and lines, with a dark outline, so it shows wherever the track runs.
+  const dot = new THREE.Group();
+  const ring = new THREE.Mesh(new THREE.SphereGeometry(1.35, 16, 12), new THREE.MeshBasicMaterial({ color: 0x0b1220, depthTest: false }));
+  const fill = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), new THREE.MeshBasicMaterial({ color: o.color, depthTest: false }));
+  ring.renderOrder = 10;
+  fill.renderOrder = 11;
+  dot.add(ring, fill);
+  return { track: o.track, line: l, dashed: !!o.dashed, idx, stride: idx, win: null, dot, at: 0 };
 }
 
 /** The angle in -pi..pi. */

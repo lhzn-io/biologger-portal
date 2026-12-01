@@ -103,6 +103,9 @@ export default function ComparePage() {
   const primary =
     variants.find((v) => v.row.run_id === selected && visible.has(v.row.run_id)) ??
     variants.find((v) => visible.has(v.row.run_id) && v.info.placement === "fix_pinned" && v.info.current) ??
+    // A pinned track before any other, so ticking a dead-reckoned one beside it does not hand it the animal (and
+    // rebuild the 3D view for it).
+    variants.find((v) => visible.has(v.row.run_id) && v.info.placement === "fix_pinned") ??
     variants.find((v) => visible.has(v.row.run_id)) ??
     variants[0];
 
