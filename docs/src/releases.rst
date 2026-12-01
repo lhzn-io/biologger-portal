@@ -28,9 +28,6 @@ each release is tagged in the repository
   release position 57 hours late and the pinned track stretches to make up the distance.
   WHOI.001_20260728's tag moved twice on the fish, which the single attachment angle used here does
   not follow, so its headings, and so its track, are unreliable until the moves are handled.
-- **ODBA-scaled speed.** New *dr_odba* and *pin_odba* runs move the animal through the water at its
-  ODBA (g) times 2.0 m/s, instead of the constant 1 m/s of every other run (biologger-sim 658c981).
-  The compare page labels them "ODBA-scaled speed" and draws them in blue. Not yet reviewed.
 - **Tracks in day files.** Tracks are stored and published as one file per UTC day
   (``track-bundle-v2``), so a deployment of any length fits the host's 25 MiB per file, and sample
   times stay exact past half a year.
