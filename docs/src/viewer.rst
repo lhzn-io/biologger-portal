@@ -345,3 +345,34 @@ modeled or set, depending on the track model.
 
 If the track takes the swim along the heading, sideslip comes only from the current and from climbing
 while rolled. The inset's own (i) panel lists every symbol and arrow.
+
+Saved moments
+-------------
+
+A moment is a point on a track page kept with a title and a note: the cursor time, the page's settings
+and the 3D camera, as the page's own link holds them (:src:`web/src/lib/moments.ts`). Moments exist on
+the published viewer only.
+
+**Saving.** Move the cursor to the point, set up the view, and press *Save moment* under the readout.
+The title starts as the deployment, the time and the depth; change it to say what the moment shows, and
+add a note. The view is taken when you press Save, so the camera can still be moved while you type.
+
+**Who sees it.** A moment is private until shared. Enter email addresses (the ones people sign in
+with) under *Share with*, or tick *Everyone with access* for everyone who can open the viewer. People see
+moments shared with them under *Moments*, on the *Shared With Me* tab; only the owner can change or
+delete a moment.
+
+**Moments page.** *Saved Moments* lists your own, with who each is shared with; *Shared With Me* lists
+others' moments shared with you, with their owner. *Open* returns to the view as saved. A moment on a
+track that has since been re-exported opens the new run at the same time. In the studio and full-screen
+views, the timeline marks this deployment's moments along its top (yours in blue, shared ones in pink);
+click a mark to move the cursor there.
+
+**Email.** *Email* opens a message in your mail program, addressed to the people the moment is shared
+with (on the *Shared With Me* tab, to its owner), with the title as the subject and the note, the time
+and the link in the body. From the track page it also carries the readout's numbers when they fit. The
+portal sends nothing itself, and the link opens only for people who can sign in to the viewer.
+
+**Storage.** Moments and their notes are kept in the viewer's Cloudflare database under your sign-in
+email, behind the same Cloudflare Access sign-in as the viewer, until you delete them. Unlike the visit
+log they are not deleted after 180 days.
