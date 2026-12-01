@@ -6,6 +6,7 @@
  */
 
 import { ApiError, isMissing } from "../lib/api";
+import { hideColumns } from "../lib/hideColumns";
 import { resolve } from "../lib/mode";
 
 export const EARTH_RADIUS_M = 6371000;
@@ -209,7 +210,7 @@ export function parseTrack(manifest: TrackManifest, buffer: ArrayBuffer): Track 
       up: optional("current_up_m_s"),
     };
   }
-  return {
+  return hideColumns({
     manifest,
     count: n,
     t: col("t"),
@@ -231,7 +232,7 @@ export function parseTrack(manifest: TrackManifest, buffer: ArrayBuffer): Track 
     lat,
     lon,
     units: Object.fromEntries(manifest.columns.map((c) => [c.name, c.unit ?? ""])),
-  };
+  });
 }
 
 export async function loadTrack(depId: string, runId: string): Promise<Track> {

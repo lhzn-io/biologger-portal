@@ -4,6 +4,7 @@
  * NaN marks missing cells. meta gives the grid size and bounds [west, south, east, north] in degrees.
  */
 
+import { hideColumns } from "../lib/hideColumns";
 import { resolve } from "../lib/mode";
 
 interface DemMeta {
@@ -51,7 +52,7 @@ export async function loadDemFrom(terrainUrl: string): Promise<Dem> {
   const meta = (await mRes.json()) as DemMeta;
   const grid = new Float32Array(await eRes.arrayBuffer());
   if (grid.length !== meta.width * meta.height) throw new Error("elevation.bin does not match its meta");
-  return { terrain, meta, grid };
+  return hideColumns({ terrain, meta, grid });
 }
 
 /** Elevation (m, positive up) at a point, bilinear between cell centers; NaN outside or over missing cells. */
