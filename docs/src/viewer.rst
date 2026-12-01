@@ -3,7 +3,7 @@ Reading the viewer
 
 The viewer's pages keep their text short and link here. This page explains what each part shows and
 how it is made. The method behind the tracks is in the biologger-sim documentation
-(`Tracks and ocean currents <../sim/tracks.html>`_).
+(`Tracks and ocean currents <https://biologger-sim.docs.lhzn.io/tracks.html>`_).
 
 Track pages
 -----------
@@ -182,7 +182,7 @@ Water temperature
 
 Tracks exported since biologger-sim f874bc4 carry the water temperature measured by the tag
 (:src:`web/src/viewer/temperature.ts`; the export is described in the biologger-sim
-`track bundle columns <../sim/tracks.html>`_).
+`track bundle columns <https://biologger-sim.docs.lhzn.io/tracks.html>`_).
 
 **What it is.** The tag's external temperature sensor reads the water around the animal, so the
 value is the temperature at the animal's depth at that moment, not the sea surface temperature.

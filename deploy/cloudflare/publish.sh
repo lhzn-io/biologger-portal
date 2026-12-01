@@ -13,7 +13,7 @@
 #   CLOUDFLARE_ACCOUNT_ID   the account that holds the lhzn.io zone
 #   PORTAL_DATASETS_ROOT    defaults to ~/Projects/whoi-mpg/datasets
 #   PORTAL_MODELS_DIR       the licensed animal models (.glb); defaults to ~/Projects/whoi-mpg/models/cgtrader
-#   PORTAL_HUB_DOCS         the built documentation the hub serves at /docs (deploy/docs.sh); defaults to
+#   PORTAL_HUB_DOCS         the built user guide the hub serves at /docs (deploy/docs.sh); defaults to
 #                           ~/.local/share/biologger-portal/docs
 # Authentication: `npx wrangler@4 login` once on this machine.
 set -euo pipefail
@@ -88,15 +88,16 @@ if [ -f "$MODELS_OUT/models.json" ]; then
   mkdir -p dist-published/models
   cp "$MODELS_OUT"/*.blgm "$MODELS_OUT/models.json" dist-published/models/
 fi
-# The documentation, as the hub serves it at /docs (biologger-sim's at /docs/sim/, the user guide at /docs/guide/).
+# The user guide, as the hub serves it at /docs/guide/. biologger-sim's documentation is its own site
+# (_redirects sends old /docs/sim/ links there).
 DOCS="${PORTAL_HUB_DOCS:-$HOME/.local/share/biologger-portal/docs}"
-if [ -f "$DOCS/sim/index.html" ] || [ -f "$DOCS/guide/index.html" ]; then
+if [ -f "$DOCS/guide/index.html" ]; then
   mkdir -p dist-published/docs
-  cp -R "$DOCS"/. dist-published/docs/
+  cp -R "$DOCS/guide" dist-published/docs/
 else
-  echo "no built documentation at $DOCS: the viewer's docs links will not resolve"
+  echo "no built user guide at $DOCS/guide: the viewer's guide links will not resolve"
 fi
-cp "$REPO/deploy/cloudflare/_headers" dist-published/_headers
+cp "$REPO/deploy/cloudflare/_headers" "$REPO/deploy/cloudflare/_redirects" dist-published/
 echo "assembled $(du -sh dist-published | cut -f1) in web/dist-published"
 
 if [ "$DRY_RUN" = 1 ]; then

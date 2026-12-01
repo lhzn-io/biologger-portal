@@ -48,7 +48,7 @@ export default function App() {
               {n.label}
             </NavLink>
           ))}
-          <a href="/docs/sim/" className="text-muted hover:text-ink" title="biologger-sim documentation: tracks, currents and the pipeline">
+          <a href="https://biologger-sim.docs.lhzn.io/" className="text-muted hover:text-ink" title="biologger-sim documentation: tracks, currents and the pipeline">
             Sim docs
           </a>
           <a href="/docs/guide/" className="text-muted hover:text-ink" title="The portal's user guide">

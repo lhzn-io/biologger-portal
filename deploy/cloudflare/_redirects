@@ -1,0 +1,4 @@
+# Redirects for the published viewer (Workers static assets). biologger-sim's documentation moved to its own
+# site, built from its repository and behind the same Cloudflare Access sign-in.
+/docs/sim https://biologger-sim.docs.lhzn.io/ 301
+/docs/sim/* https://biologger-sim.docs.lhzn.io/:splat 301
