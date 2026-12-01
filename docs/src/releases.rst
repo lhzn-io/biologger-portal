@@ -8,6 +8,20 @@ viewer, the top right shows the snapshot time instead; hover over it to see the 
 each release is tagged in the repository
 (`releases on GitHub <https://github.com/lhzn-io/biologger-portal/releases>`_).
 
+.. _v0.4.6:
+
+0.4.6 (2026-12-01)
+------------------
+
+- **How this track was made.** Each track page ends with a section on how its run was made: the
+  record and fixes, the heading, the speed through the water, the ocean current and the placement,
+  with the numbers from the run's export record, beside the deployment's metadata-sheet notes.
+  Cautions come first and the header counts them: a pinned track turned 45 degrees or more, or
+  stretched or shrunk by a factor of 2 or more; an unfitted ODBA speed factor; an unconverged
+  current; a record that starts after release; an end position fixed well after the record ends.
+  See :doc:`viewer` ("How this track was made").
+- **WHOI.002_20260626** shows its constant-speed runs again.
+
 .. _v0.4.5:
 
 0.4.5 (2026-12-01)

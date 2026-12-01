@@ -29,7 +29,7 @@ export interface TrackManifest {
   /** track-bundle-v2: the samples in files of one UTC day (or a part of one), each with its own t0. */
   data?: { chunks?: TrackChunk[] };
   bounds: { lat: [number, number]; lon: [number, number]; depth_m: [number, number] };
-  provenance: { sim_git_commit: string; sim_git_dirty: boolean };
+  provenance: { sim_git_commit: string; sim_git_dirty: boolean; notes?: string[] };
   /** The ordered steps that made the track (biologger-sim core/provenance.py); absent in older bundles. */
   pipeline?: PipelineStep[];
   /** Numbers the exporter measured on the track ({name, value, unit, by}); absent in older bundles. */

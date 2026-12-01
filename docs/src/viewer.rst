@@ -92,6 +92,42 @@ readout, the hover readout, a chart under the depth chart, the studio timeline a
 the moon's phase and elevation are in the readout and hover, and moonlit nights are tinted on the
 timeline and the charts. How both are made is under `Water temperature`_ and `Moonlight`_ below.
 
+How this track was made
+-----------------------
+
+Each track page ends with a section that says how its run was made, read from the run's own export
+record (biologger-sim's pipeline steps and metrics in ``track.json``) and the deployment's metadata
+sheet (:src:`web/src/viewer/methods.ts`):
+
+- **Record**: samples, rate and time span, and the release and end fixes.
+- **Heading**: from the magnetometer, tilt-compensated with the accelerometer, with one attachment
+  angle (the tag's pitch and roll on the animal) fitted over the whole record; or, for a tag without
+  a magnetometer, the bearing between the fixes.
+- **Speed through the water**: the assumed constant speed, or ODBA times a factor.
+- **Ocean current**: none, or the model whose current was added, how far it carried the animal by
+  the end, and whether the sampling passes converged.
+- **Placement**: unpinned dead reckoning and how far it ends from the end fix; or, for a pinned
+  track, how far the dead reckoning missed the end fix and the turn and scale that pinning applied
+  (with the speed that scale implies); or the fix-to-fix line.
+- **From the metadata sheet**: the package placement, attachment and orientation, and the sheet's
+  notes as entered.
+
+**Cautions** are raised from the numbers and listed first, and the header says how many there are:
+
+- pinning turned the track by 45 degrees or more (the dead-reckoned headings point well away from
+  where the animal went, so positions between the fixes are unreliable);
+- pinning stretched or shrank the track by a factor of 2 or more;
+- the speed is ODBA-scaled with an unfitted factor;
+- the current correction did not converge;
+- the tag's record starts more than 30 minutes after the release fix (the track begins at the release
+  position at the first sample);
+- the end position was fixed more than 30 minutes before or after the record ends (``time_location_utc``
+  on the sheet), so drift in between is folded into the pinned track;
+- any note written into the run at export (``provenance.notes``).
+
+The section does not judge the sheet's notes: a note such as "the package moved twice" bears on the
+heading step above and is shown beside it. The Collect tray copies the section as text.
+
 Tags without a magnetometer
 ---------------------------
 
