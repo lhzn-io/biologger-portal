@@ -1,0 +1,210 @@
+/**
+ * How a track was made, in words: the track page's methods section. Everything comes from the run's own record
+ * (biologger-sim's pipeline steps and metrics in track.json) and the deployment's metadata sheet, so the text
+ * matches the run on screen. Cautions are raised from the numbers (how far pinning had to turn or stretch the dead
+ * reckoning, a record that starts after release, an end position fixed after the record ends).
+ */
+import { duration, utc } from "../lib/format";
+import { convergenceNote, currentConvergence, metricValue } from "./compare";
+import { donorName, modelFromParams } from "./current";
+import type { PipelineStep, Track } from "./track";
+
+/** Pinning that turns the dead reckoning by this much or more (degrees) is flagged. */
+export const ROTATION_CAUTION_DEG = 45;
+/** Pinning that stretches or shrinks it by this factor or more is flagged. */
+export const SCALE_CAUTION = 2;
+/** A gap between release and the record's first sample, or between the record's end and the end position's fix,
+ * larger than this (seconds) is flagged. */
+export const GAP_CAUTION_S = 1800;
+
+export interface MethodLine {
+  label: string;
+  text: string;
+}
+
+export interface Methods {
+  /** What was done, step by step. */
+  steps: MethodLine[];
+  /** What the numbers say to be careful about; empty when nothing stands out. */
+  cautions: string[];
+  /** The deployment's metadata sheet: package and notes, as entered. */
+  sheet: MethodLine[];
+}
+
+const km = (m: number) => `${(m / 1000).toLocaleString("en-US", { maximumFractionDigits: m < 10000 ? 1 : 0 })} km`;
+const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
+
+function lastStep(pipeline: PipelineStep[] | undefined, step: string): PipelineStep | undefined {
+  return pipeline?.filter((s) => s.step === step).at(-1);
+}
+
+/** A time from the metadata sheet: "8/6/26 08:00" (month/day/two-digit year, UTC) or ISO 8601. Seconds, or null. */
+export function sheetUtc(text: string | undefined): number | null {
+  if (!text) return null;
+  const m = text.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})\s+(\d{1,2}):(\d{2})$/);
+  if (m) {
+    const year = m[3]!.length === 2 ? 2000 + Number(m[3]) : Number(m[3]);
+    return Date.UTC(year, Number(m[1]) - 1, Number(m[2]), Number(m[4]), Number(m[5])) / 1000;
+  }
+  const iso = Date.parse(text.endsWith("Z") || /[+-]\d\d:?\d\d$/.test(text) ? text : `${text}Z`);
+  return Number.isFinite(iso) ? iso / 1000 : null;
+}
+
+/** "57 h" from a day on, "2 h 17 min" from an hour, else "35 min". */
+export function gap(seconds: number): string {
+  const minutes = Math.round(seconds / 60);
+  if (minutes >= 24 * 60) return `${Math.round(minutes / 60)} h`;
+  if (minutes >= 60) return `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ""}`;
+  return `${minutes} min`;
+}
+
+export function describeMethods(track: Track, fields: Record<string, string> = {}): Methods {
+  const m = track.manifest;
+  const steps: MethodLine[] = [];
+  const cautions: string[] = [];
+  /** Timing cautions, listed after the placement's. */
+  const timing: string[] = [];
+  const start = m.fixes.find((f) => f.kind === "start");
+  const end = m.fixes.find((f) => f.kind === "end");
+  const recordEnd = m.t0 + (m.count - 1) / m.rate_hz;
+
+  steps.push({
+    label: "Record",
+    text:
+      `${m.count.toLocaleString("en-US")} samples at ${m.rate_hz} Hz, ${utc(m.t0)} to ${utc(recordEnd)} ` +
+      `(${duration(m.t0, recordEnd)}). Fixes: ${start ? `release ${utc(start.t)}` : "no release fix"}, ` +
+      `${end ? `end ${utc(end.t)}` : "no end fix"}.`,
+  });
+  if (start && m.t0 - start.t > GAP_CAUTION_S) {
+    timing.push(
+      `The tag's record starts ${gap(m.t0 - start.t)} after the release fix. The track begins at the release ` +
+        `position at the record's first sample, so the animal's movement before then is missing from it.`,
+    );
+  }
+  const located = sheetUtc(fields.time_location_utc);
+  if (end && located != null && Math.abs(located - end.t) > GAP_CAUTION_S) {
+    timing.push(
+      `The end position was fixed at ${utc(located)}, ${gap(Math.abs(located - end.t))} ` +
+        `${located > end.t ? "after" : "before"} the record ends; the track is pinned to that position at the ` +
+        `record's end, so any drift in between is folded into the track.`,
+    );
+  }
+
+  steps.push({
+    label: "Heading",
+    text:
+      track.headingSource === "tag"
+        ? "From the tag's magnetometer, tilt-compensated with its accelerometer. One attachment angle (the tag's " +
+          "pitch and roll on the animal) is fitted over the whole record, so if the package moved on the animal, " +
+          "headings after the move are off by the change."
+        : "The tag has no magnetometer, so the animal is drawn pointing along the bearing from the release fix to " +
+          "the end fix.",
+  });
+
+  const placement = m.track_model_used;
+  const dr = lastStep(m.pipeline, "dead_reckoning");
+  let speedMS: number | null = null;
+  if (placement !== "fix_interpolation") {
+    let text: string;
+    if (!dr) text = "Not recorded (an earlier export without a pipeline record).";
+    else if (dr.method === "odba_scaled") {
+      const factor = num(dr.params.odba_speed_factor);
+      text =
+        `Scaled by activity: ODBA (g) times ${factor ?? "a factor of"} m/s per g. The factor is a default, not ` +
+        `fitted to this deployment.`;
+      cautions.push("The speed through the water is ODBA-scaled with an unfitted factor; distances along the track are not measured.");
+    } else {
+      speedMS = num(dr.params.constant_speed_m_s) ?? 1;
+      text = `A constant ${speedMS} m/s, assumed (the tag does not measure speed).`;
+    }
+    steps.push({ label: "Speed through the water", text });
+  }
+
+  const cc = lastStep(m.pipeline, "current_correction");
+  if (m.pipeline && placement !== "fix_interpolation") {
+    if (!cc || cc.status !== "applied") {
+      steps.push({ label: "Ocean current", text: "None: the animal moves only through the water." });
+    } else {
+      const drift = cc.params.drift_end_m as { north?: number; east?: number } | undefined;
+      const driftM = drift && num(drift.north) != null && num(drift.east) != null ? Math.hypot(drift.north!, drift.east!) : null;
+      const conv = currentConvergence(track);
+      steps.push({
+        label: "Ocean current",
+        text:
+          `The ${donorName(modelFromParams(cc.params))} model's current is added along the track` +
+          (driftM != null ? `; by the end it has carried the animal ${km(driftM)}` : "") +
+          (conv ? ` (${conv.passes} sampling passes, ${conv.converged ? "converged" : "not converged"})` : "") +
+          ".",
+      });
+      const note = convergenceNote(currentConvergence(track));
+      if (note) cautions.push(`${note}.`);
+    }
+  }
+
+  const missBefore = metricValue(track, "end_fix_miss_before_placement");
+  const miss = metricValue(track, "end_fix_miss");
+  const place = lastStep(m.pipeline, "placement");
+  if (placement === "dead_reckoning") {
+    steps.push({
+      label: "Placement",
+      text:
+        "Dead reckoning from the release fix, not adjusted to the end fix" +
+        (miss != null ? `: it ends ${km(miss)} from the end fix.` : "."),
+    });
+  } else if (placement === "fix_pinned") {
+    const scale = num(place?.params.scale);
+    const rot = num(place?.params.rotation_deg) ?? num(m.heading_correction_deg);
+    steps.push({
+      label: "Placement",
+      text:
+        "Pinned to the end fix: dead reckoning from the release fix" +
+        (missBefore != null ? ` ended ${km(missBefore)} from the end fix, so the` : ", then the") +
+        ` whole track was turned${rot != null ? ` ${Math.abs(rot).toFixed(0)}°` : ""} about the release point and scaled` +
+        `${scale != null ? ` by ${scale.toFixed(2)}` : ""} to end on it` +
+        (scale != null && speedMS != null ? ` (the assumed ${speedMS} m/s becomes about ${(speedMS * scale).toFixed(2)} m/s).` : "."),
+    });
+    if (rot != null && Math.abs(rot) >= ROTATION_CAUTION_DEG) {
+      cautions.push(
+        `Pinning had to turn the track ${Math.abs(rot).toFixed(0)}°: the dead-reckoned headings point well away from ` +
+          `where the animal went. The track keeps the dead-reckoned shape between the fixes, so positions between ` +
+          `them are unreliable.`,
+      );
+    }
+    if (scale != null && (scale >= SCALE_CAUTION || scale <= 1 / SCALE_CAUTION)) {
+      cautions.push(
+        `Pinning ${scale > 1 ? "stretched" : "shrank"} the track by ${scale.toFixed(2)}: the assumed speed, the ` +
+          `headings${cc?.status === "applied" ? ", the current" : ""} or a mix of them are off by about that much.`,
+      );
+    }
+  } else if (placement === "fix_interpolation") {
+    steps.push({
+      label: "Placement",
+      text: "A line from the release fix to the end fix, with the tag's depth and attitude drawn along it; no dead reckoning.",
+    });
+  } else {
+    steps.push({ label: "Placement", text: placement });
+  }
+
+  cautions.push(...timing);
+  // Notes written into the run at export (biologger-sim provenance.notes), shown as they are.
+  for (const note of m.provenance.notes ?? []) {
+    if (typeof note === "string" && note.trim()) cautions.push(note.trim());
+  }
+
+  const sheet: MethodLine[] = [];
+  const pkg = [fields.package_placement, fields.attachment_method, fields.package_orientation && `${fields.package_orientation}-facing`]
+    .filter((x): x is string => !!x && x.trim() !== "")
+    .join(", ");
+  if (pkg) sheet.push({ label: "Package", text: pkg });
+  if (fields.notes?.trim()) sheet.push({ label: "Notes", text: fields.notes.trim() });
+
+  return { steps, cautions, sheet };
+}
+
+/** The section as plain text (the Collect tray's copy). */
+export function methodsText(depId: string, runId: string, x: Methods): string {
+  const lines = [`How ${depId} run ${runId} was made`, ...x.steps.map((s) => `- ${s.label}: ${s.text}`)];
+  if (x.cautions.length) lines.push("Cautions:", ...x.cautions.map((c) => `- ${c}`));
+  if (x.sheet.length) lines.push("From the metadata sheet:", ...x.sheet.map((s) => `- ${s.label}: ${s.text}`));
+  return lines.join("\n");
+}

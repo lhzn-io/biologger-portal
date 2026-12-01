@@ -6,7 +6,7 @@ import { OceanModelsLink } from "../components/OceanModelsLink";
 import { Button, ErrorNote, Loading, Panel } from "../components/ui";
 import CollectPanel from "../collect/CollectPanel";
 import { mapText, readoutText } from "../collect/texts";
-import { useTracks } from "../lib/queries";
+import { useDeployment, useTracks } from "../lib/queries";
 import { resolveRun } from "../lib/runLinks";
 import { isNotFound } from "../lib/api";
 import NotFound from "./NotFound";
@@ -29,6 +29,7 @@ import { INSET, insetBox } from "../viewer/inspectorView";
 import StudioStrip from "../viewer/StudioStrip";
 import { temperatureScale } from "../viewer/temperature";
 import { indexAt, loadTrack, timeOf } from "../viewer/track";
+import { describeMethods, methodsText } from "../viewer/methods";
 
 const PLAY_CAMERA_LABELS: Record<PlayCamera, string> = { free: "Free", chase: "Chase", orbit: "Orbit" };
 
@@ -37,6 +38,8 @@ export default function TrackPage() {
   const depId = decodeURIComponent(params.id ?? "");
   const linked = decodeURIComponent(params.run ?? "");
   const tracks = useTracks();
+  // The metadata sheet's package and notes, for the methods section.
+  const deployment = useDeployment(depId);
   // The link names a run or gives its exact id (lib/runLinks.ts), so it outlives a re-export; the run list says
   // which run it opens, and opens one for any deployment that has a track. Without the run list the link is tried as
   // an exact id.
@@ -220,6 +223,7 @@ export default function TrackPage() {
   const key = `track:${depId}:${runId}`;
   const m = tr.manifest;
   const unsettled = convergenceNote(currentConvergence(tr));
+  const methods = describeMethods(tr, deployment.data?.fields);
   // A new speed applies at once, playing or paused; while playing, Orbit reframes for it.
   const applySpeed = (next: number) => {
     setSpeedText(null);
@@ -316,6 +320,23 @@ export default function TrackPage() {
                 (resolved.row.published ? "reviewed track" : resolved.row.shared ? "shared run" : "most recent run")
               : `, replacing ${linked}`)}
         </span>
+        {methods.cautions.length > 0 && (
+          <p className="basis-full text-sm text-warn" role="note">
+            {methods.cautions.length === 1 ? "One caution" : `${methods.cautions.length} cautions`} about this
+            reconstruction:{" "}
+            <a
+              href="#how-made"
+              className="underline"
+              onClick={(e) => {
+                e.preventDefault();
+                document.getElementById("how-made")?.scrollIntoView({ behavior: "smooth" });
+              }}
+            >
+              how this track was made
+            </a>
+            .
+          </p>
+        )}
         {unsettled && (
           <p className="basis-full text-sm text-warn" role="note">
             {unsettled}. <GuideLink to="currents.html#how-the-current-enters-a-track" />
@@ -473,10 +494,58 @@ export default function TrackPage() {
       <Panel title="Along the track">
         <Charts track={tr} dem={dem.data ?? null} cursor={cursor} onCursor={onCursor} onPick={onPick} collectKey={key} />
       </Panel>
+
+      <div id="how-made" className="scroll-mt-4">
+        <MethodsPanel id={`${key}:methods`} depId={depId} runId={m.run_id} commit={m.provenance.sim_git_commit} methods={methods} />
+      </div>
       <p className="text-xs text-muted">
         Reconstructed between the fixes ({m.track_model_used}), not observed. <GuideLink to="viewer.html#track-pages" />
       </p>
     </div>
+  );
+}
+
+/** How the track was made: the run's steps, what the numbers say to be careful about, and the metadata sheet's notes. */
+function MethodsPanel({ id, depId, runId, commit, methods }: { id: string; depId: string; runId: string; commit: string; methods: ReturnType<typeof describeMethods> }) {
+  return (
+    <CollectPanel id={id} title="How this track was made" text={() => methodsText(depId, runId, methods)}>
+      <div className="space-y-3 text-sm">
+        {methods.cautions.length > 0 && (
+          <ul className="list-disc space-y-1 rounded border border-warn/40 bg-warn/5 py-2 pl-6 pr-3 text-warn" role="note" aria-label="Cautions">
+            {methods.cautions.map((c) => (
+              <li key={c}>{c}</li>
+            ))}
+          </ul>
+        )}
+        <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1">
+          {methods.steps.map((s) => (
+            <MethodRow key={s.label} label={s.label} text={s.text} />
+          ))}
+        </dl>
+        {methods.sheet.length > 0 && (
+          <div>
+            <h3 className="mb-1 text-xs font-semibold text-muted">From the deployment's metadata sheet</h3>
+            <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1">
+              {methods.sheet.map((s) => (
+                <MethodRow key={s.label} label={s.label} text={s.text} />
+              ))}
+            </dl>
+          </div>
+        )}
+        <p className="text-xs text-muted">
+          Made from run {runId}'s export record (biologger-sim {commit.slice(0, 7)}) and the deployment's metadata sheet. <GuideLink to="viewer.html#how-this-track-was-made" />
+        </p>
+      </div>
+    </CollectPanel>
+  );
+}
+
+function MethodRow({ label, text }: { label: string; text: string }) {
+  return (
+    <>
+      <dt className="text-muted">{label}</dt>
+      <dd>{text}</dd>
+    </>
   );
 }
 
