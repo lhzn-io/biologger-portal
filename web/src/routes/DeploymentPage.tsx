@@ -6,7 +6,8 @@ import { Badge, Button, ErrorNote, Loading, Panel } from "../components/ui";
 import ValidationRunView from "../components/ValidationRunView";
 import CollectPanel from "../collect/CollectPanel";
 import { deploymentText, filesText } from "../collect/texts";
-import { sendJson } from "../lib/api";
+import { isNotFound, sendJson } from "../lib/api";
+import NotFound from "./NotFound";
 import { bytes, coord, duration, KIND_LABELS, utc } from "../lib/format";
 import { lacksMagnetometer } from "../lib/magnetometer";
 import { isPublished } from "../lib/mode";
@@ -40,6 +41,7 @@ export default function DeploymentPage() {
   const { data, error, isLoading } = useDeployment(id);
   const me = useMe().data;
   if (isLoading) return <Loading what={id} />;
+  if (isNotFound(error)) return <NotFound title="Deployment not found" note={`There is no deployment ${id}.`} />;
   if (error || !data) return <ErrorNote error={error} />;
   const editor = me?.editor ?? false;
   return (

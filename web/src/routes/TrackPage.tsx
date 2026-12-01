@@ -8,6 +8,8 @@ import CollectPanel from "../collect/CollectPanel";
 import { mapText, readoutText } from "../collect/texts";
 import { useTracks } from "../lib/queries";
 import { resolveRun } from "../lib/runLinks";
+import { isNotFound } from "../lib/api";
+import NotFound from "./NotFound";
 import Charts from "../viewer/Charts";
 import { convergenceNote, currentConvergence } from "../viewer/compare";
 import { depthScale, loadDem, type DepthScale } from "../viewer/dem";
@@ -36,9 +38,10 @@ export default function TrackPage() {
   const linked = decodeURIComponent(params.run ?? "");
   const tracks = useTracks();
   // The link names a run or gives its exact id (lib/runLinks.ts), so it outlives a re-export; the run list says
-  // which run it opens. Without a match the link is tried as an exact id, and fails as before.
+  // which run it opens, and opens one for any deployment that has a track. Without the run list the link is tried as
+  // an exact id.
   const resolved = useMemo(() => (tracks.data ? resolveRun(tracks.data, depId, linked) : null), [tracks.data, depId, linked]);
-  const runId = resolved?.row.run_id ?? (tracks.data || tracks.isError ? linked : "");
+  const runId = resolved?.row.run_id ?? (tracks.isError ? linked : "");
   const track = useQuery({ queryKey: ["track", depId, runId], queryFn: () => loadTrack(depId, runId), staleTime: Infinity, enabled: runId !== "" });
   // The DEM crop can take up to a minute the first time topobathykit builds it; the track shows meanwhile.
   const dem = useQuery({ queryKey: ["dem", depId, runId], queryFn: () => loadDem(depId, runId), staleTime: Infinity, retry: 1, enabled: runId !== "" });
@@ -202,7 +205,16 @@ export default function TrackPage() {
     };
   }, [studio]);
 
+  const lost = (
+    <NotFound
+      title="Track not found"
+      note={`${depId} has no tracks here, so the link to ${linked} cannot open one.`}
+      links={[{ to: `/deployments/${encodeURIComponent(depId)}`, label: depId }]}
+    />
+  );
+  if (tracks.data && !resolved) return lost;
   if (track.isPending) return <Loading what="the track" />;
+  if (isNotFound(track.error)) return lost;
   if (track.error || !tr) return <ErrorNote error={track.error} />;
   const r = readoutAt(tr, dem.data ?? null, cursor);
   const key = `track:${depId}:${runId}`;
@@ -298,7 +310,11 @@ export default function TrackPage() {
         <span className="text-sm text-muted">
           {m.track_model_used} track, {m.count.toLocaleString()} samples at {m.rate_hz} Hz, run {m.run_id}
           {m.provenance.sim_git_dirty ? " (uncommitted simulator changes)" : ""}
-          {resolved?.replaced && `, replacing ${linked}`}
+          {resolved?.replaced &&
+            (resolved.gone
+              ? `; the link was to ${linked}, which is no longer here, so this is the deployment's ` +
+                (resolved.row.published ? "reviewed track" : resolved.row.shared ? "shared run" : "most recent run")
+              : `, replacing ${linked}`)}
         </span>
         {unsettled && (
           <p className="basis-full text-sm text-warn" role="note">

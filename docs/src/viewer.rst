@@ -37,6 +37,10 @@ the position.
   (``sim_git_dirty``), so the commit alone does not reproduce the track;
 - "replacing <run>" when the link named an older run that a re-export has replaced (links resolve by
   run name);
+- a note naming the linked run when nothing of its name is left (every run of that name retired): the
+  page then shows the deployment's reviewed track, else a shared run, else its most recent run, so a
+  link to a deployment that has a track always opens one. A deployment that is not there, or has no
+  tracks, gets a "not found" page with links to the overview and the list of deployments;
 - a warning when the current correction did not converge (see
   `How the current enters a track <currents.html#how-the-current-enters-a-track>`_).
 

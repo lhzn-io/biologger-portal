@@ -8,6 +8,8 @@ import CollectPanel from "../collect/CollectPanel";
 import { lines } from "../collect/prompt";
 import { chartText } from "../collect/texts";
 import { useDeployment } from "../lib/queries";
+import { isNotFound } from "../lib/api";
+import NotFound from "./NotFound";
 import { trackHref } from "../lib/runLinks";
 import type { TrackRow } from "../lib/types";
 import { Chart, type ChartSeries } from "../viewer/Charts";
@@ -212,6 +214,7 @@ export default function ComparePage() {
   const onTime = useCallback((t: number) => pt && setCursor(indexAt(pt, t)), [pt]);
 
   if (dep.isLoading) return <Loading what={depId} />;
+  if (isNotFound(dep.error)) return <NotFound title="Deployment not found" note={`There is no deployment ${depId} to compare.`} />;
   if (dep.error || !dep.data) return <ErrorNote error={dep.error} />;
   if (rows.length === 0) return <p className="text-sm text-muted">{depId} has no tracks to compare.</p>;
   const failed = tracks.find((q) => q.error);

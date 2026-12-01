@@ -2,7 +2,7 @@
 
 import { isPublished, resolve } from "./mode";
 
-class ApiError extends Error {
+export class ApiError extends Error {
   constructor(
     readonly status: number,
     message: string,
@@ -22,8 +22,22 @@ async function errorFrom(res: Response, path: string): Promise<ApiError> {
   return new ApiError(res.status, `${detail} (${path})`);
 }
 
+/** True for a "not found" from the hub or the snapshot (lib/api.ts ApiError 404). */
+export function isNotFound(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 404;
+}
+
+/**
+ * True when a response answers for a file the server does not have: a 404, or the HTML page the published site
+ * (Workers static assets, single-page fallback) returns in place of any missing file.
+ */
+export function isMissing(res: Response): boolean {
+  return res.status === 404 || (res.ok && (res.headers.get("content-type") ?? "").includes("text/html"));
+}
+
 export async function getJson<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(resolve(path), { ...init, headers: { Accept: "application/json", ...init?.headers } });
+  if (isMissing(res)) throw new ApiError(404, `not found (${path})`);
   if (!res.ok) throw await errorFrom(res, path);
   return (await res.json()) as T;
 }
