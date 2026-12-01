@@ -368,10 +368,14 @@ Saving a moment
 5. To share it at once, fill in *Share with* (see below); otherwise it stays private.
 6. Press *Save moment*.
 
-The view is taken when you press Save, so the camera and cursor can still be moved while you type;
-the title keeps the time it was given when the form opened, so change it if you move the cursor
-far. Once saved, the form stays open with *Save changes*, *Copy link*, *Email* and *Done*, and says
-"Saved". Edits made there apply to the same moment; *Done* closes the form.
+The view is taken when you press Save, so the camera and cursor can still be moved while the form
+is open. A line under the title gives the cursor's time and depth, which Save keeps. Until you
+change the title, it follows the cursor too; once you type in it, it stays as you wrote it.
+
+Once saved, the form belongs to that moment. The line under the title gives its saved time, and
+moving the cursor no longer changes anything in the form. It stays open with *Save changes* (for
+the title, note and sharing; not the time), *Copy link*, *Email* and *Done*. To keep another
+point, press *Done*, move the cursor, and press *Save moment* again.
 
 Sharing
 ~~~~~~~
@@ -425,7 +429,8 @@ Email
 moments it is addressed to the people the moment is shared with by name (none if it is shared only
 with everyone); on the *Shared With Me* tab it is addressed to the owner, as a reply. The subject is
 the title; the body has the note, the deployment and UTC time, and the link. From the track page the
-body also carries the readout's numbers when they fit, including the animal's position. The link
+body also carries the readout's numbers at the moment's time when they fit, including the animal's
+position. The link
 opens only for people who can sign in to the viewer. If no mail program is set up on your computer,
 *Email* does nothing visible; use *Copy link* in the form instead and paste the link into a message.
 

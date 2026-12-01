@@ -7,7 +7,7 @@ import { Button, ErrorNote, Loading, Panel } from "../components/ui";
 import CollectPanel from "../collect/CollectPanel";
 import { mapText, readoutText } from "../collect/texts";
 import MomentForm from "../components/MomentForm";
-import { defaultTitle, momentsAvailable, useMoments } from "../lib/moments";
+import { defaultTitle, momentsAvailable, momentTime, useMoments } from "../lib/moments";
 import { useTracks } from "../lib/queries";
 import { resolveRun } from "../lib/runLinks";
 import { isNotFound } from "../lib/api";
@@ -382,7 +382,8 @@ export default function TrackPage() {
           <div className="mt-3">
             <MomentForm
               key={`${depId}:${runId}`}
-              initialTitle={defaultTitle(depId, timeOf(tr, cursor), r.depth_m)}
+              suggestedTitle={defaultTitle(depId, timeOf(tr, cursor), r.depth_m)}
+              at={`${momentTime(timeOf(tr, cursor))} UTC${Number.isFinite(r.depth_m) ? `, ${Math.round(r.depth_m)} m` : ""}`}
               draft={() => {
                 view.current?.writeLink(); // the address bar gets the camera and cursor as they are now
                 return { deployment_id: depId, run_id: runId, t: timeOf(tr, cursor), path: location.pathname + location.search };

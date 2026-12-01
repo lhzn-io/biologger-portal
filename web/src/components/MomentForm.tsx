@@ -5,6 +5,7 @@ import {
   MAX_NOTE,
   MAX_TITLE,
   momentMailto,
+  momentTime,
   sharesText,
   splitEmails,
   useMomentActions,
@@ -20,25 +21,34 @@ const MAX_SHARES = 20;
 
 /**
  * Saves a new moment (`draft`, read when Save is pressed, so it has the view at that time) or edits a saved one
- * (`moment`): title, note and who else sees it. Once saved it offers Copy link and Email. `details` is the readout
- * text the email carries when it fits.
+ * (`moment`): title, note and who else sees it. Once saved it offers Copy link and Email.
+ *
+ * Before the first save the form follows the cursor: `suggestedTitle` fills the title until the viewer types in it,
+ * and `at` (the cursor's time and depth) says what Save will keep. Once saved, the form belongs to that moment:
+ * moving the cursor changes nothing, and Save changes edits only the title, note and sharing. `details` is the readout
+ * text the email carries when it fits, read at the first save so it describes the moment, not the cursor.
  */
 export default function MomentForm({
   moment,
   draft,
-  initialTitle = "",
+  suggestedTitle = "",
+  at,
   details,
   onDone,
 }: {
   moment?: Moment;
   draft?: () => Omit<NewMoment, "title" | "note">;
-  initialTitle?: string;
+  suggestedTitle?: string;
+  at?: string;
   details?: () => string;
   onDone: () => void;
 }) {
   const actions = useMomentActions();
   const [saved, setSaved] = useState<Moment | null>(moment ?? null);
-  const [title, setTitle] = useState(moment?.title ?? initialTitle);
+  // Null while the title is still the suggested one, which then follows the cursor.
+  const [typedTitle, setTitle] = useState<string | null>(moment?.title ?? null);
+  const title = typedTitle ?? suggestedTitle;
+  const [savedDetails, setSavedDetails] = useState<string | undefined>(undefined);
   const [note, setNote] = useState(moment?.note ?? "");
   const start = sharesText(moment?.shares);
   const [emails, setEmails] = useState(start.emails);
@@ -65,7 +75,10 @@ export default function MomentForm({
     try {
       let m = saved;
       if (!m) {
+        const readout = details?.();
         m = await actions.create.mutateAsync({ ...draft!(), title: title.trim(), note });
+        setTitle(m.title); // from here the title is the moment's, not the cursor's
+        setSavedDetails(readout);
         logVisit("action", "moment_save");
       } else if (title.trim() !== m.title || note !== m.note) {
         m = await actions.edit.mutateAsync({ id: m.id, edit: { title: title.trim(), note } });
@@ -95,6 +108,16 @@ export default function MomentForm({
         <span className="text-xs text-muted">Title</span>
         <input className={input} value={title} maxLength={MAX_TITLE} required onChange={(e) => setTitle(e.target.value)} />
       </label>
+      {saved ? (
+        <p className="font-mono text-xs text-muted">Saved at {momentTime(saved.t)} UTC</p>
+      ) : (
+        at && (
+          <p className="text-xs text-muted">
+            At <span className="font-mono">{at}</span>, the cursor's time, kept when you press Save
+            {typedTitle == null ? "; the title follows it until you change the title" : ""}.
+          </p>
+        )
+      )}
       <label className="block">
         <span className="text-xs text-muted">Note</span>
         <textarea className={input} rows={3} value={note} maxLength={MAX_NOTE} placeholder="What you see here, and why it matters" onChange={(e) => setNote(e.target.value)} />
@@ -125,7 +148,7 @@ export default function MomentForm({
             </Button>
             <a
               className="rounded border border-line px-3 py-1.5 text-sm text-ink hover:border-accent hover:text-accent"
-              href={momentMailto({ ...saved, title, note }, location.origin, details?.())}
+              href={momentMailto({ ...saved, title, note }, location.origin, savedDetails)}
               onClick={() => logVisit("action", "moment_email")}
             >
               Email
