@@ -163,11 +163,16 @@ class TopobathyProxy:
 
 
 def overview_area(catalog: Any) -> tuple[str, str, tuple[float, float, float, float]] | None:
-    """The DEM dataset most tracks use, its policy, and the bounding box around all of those tracks."""
+    """The DEM dataset most tracks use, its policy, and the bounding box around those tracks.
+
+    Only shared and reviewed tracks count, so runs not yet reviewed (including one gone astray) do not widen the
+    landing map, on the hub or in the published snapshot. With none shared or reviewed, every track counts.
+    """
     rows = catalog.query(
-        """SELECT t.bounds, d.dem_dataset, d.dem_policy FROM track t
+        """SELECT t.bounds, t.published, t.shared, d.dem_dataset, d.dem_policy FROM track t
            JOIN deployment d ON d.id = t.deployment_id WHERE d.dem_dataset != ''"""
     )
+    rows = [r for r in rows if r["published"] or r["shared"]] or rows
     by_dataset: dict[tuple[str, str], list[tuple[float, float, float, float]]] = {}
     for r in rows:
         bbox = track_bbox(loads(r["bounds"]))

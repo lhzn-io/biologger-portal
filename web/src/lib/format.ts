@@ -5,10 +5,14 @@ export function utc(seconds: number | null | undefined): string {
   return new Date(seconds * 1000).toISOString().slice(0, 16).replace("T", " ") + " UTC";
 }
 
+/** A deployment's length: "9h 21m" under a day, "8d 0h 35m" from a day on. */
 export function duration(start: number | null, end: number | null): string {
   if (start == null || end == null || end < start) return "--";
   const minutes = Math.round((end - start) / 60);
-  return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}m`;
+  const mm = String(minutes % 60).padStart(2, "0");
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h ${mm}m`;
+  return `${Math.floor(hours / 24)}d ${hours % 24}h ${mm}m`;
 }
 
 export function bytes(n: number | null | undefined): string {

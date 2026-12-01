@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from biologger_portal.app import create_app
 from biologger_portal.importers import import_all
 from biologger_portal.settings import Settings
-from biologger_portal.topobathy import track_bbox
+from biologger_portal.topobathy import overview_area, track_bbox
 
 
 class FakeTopobathykit:
@@ -114,3 +114,39 @@ def test_scan_prefetches_terrain(settings: Settings) -> None:
         client.get(client.get("/api/tracks/WHOI.900_20250101/run-1/terrain").json()["meta_url"]).text
     )
     assert meta["height"] == 2 and len(fake.calls) == 2
+
+
+class Rows:
+    """A catalog stand-in whose query returns fixed track rows."""
+
+    def __init__(self, rows: list[dict[str, object]]) -> None:
+        self.rows = rows
+
+    def query(self, sql: str, params: tuple[object, ...] = ()) -> list[dict[str, object]]:
+        return self.rows
+
+
+def track_row(lon: float, published: int = 0, shared: int = 0) -> dict[str, object]:
+    bounds = {"lat": [35.5, 35.6], "lon": [lon, lon + 0.1]}
+    return {
+        "bounds": json.dumps(bounds),
+        "published": published,
+        "shared": shared,
+        "dem_dataset": "112bafb5_30m",
+        "dem_policy": "p.yaml",
+    }
+
+
+def test_overview_spans_shared_and_reviewed_tracks_only() -> None:
+    rows = [track_row(-45.6, published=1), track_row(-45.3, shared=1), track_row(-40.0)]
+    area = overview_area(Rows(rows))
+    a = track_bbox({"lat": [35.5, 35.6], "lon": [-45.6, -45.5]})
+    b = track_bbox({"lat": [35.5, 35.6], "lon": [-45.3, -45.2]})
+    assert area is not None and a is not None and b is not None
+    assert area[2] == (a[0], a[1], b[2], b[3])
+
+
+def test_overview_falls_back_to_every_track() -> None:
+    area = overview_area(Rows([track_row(-45.6), track_row(-40.0)]))
+    far = track_bbox({"lat": [35.5, 35.6], "lon": [-40.0, -39.9]})
+    assert area is not None and far is not None and area[2][2] == far[2]
