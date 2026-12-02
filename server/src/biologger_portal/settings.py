@@ -12,7 +12,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="PORTAL_", env_file=".env", extra="ignore")
 
-    # The canonical datasets folder (garnet: /Users/lhzn/Projects/whoi-mpg/datasets).
+    # The canonical datasets folder.
     datasets_root: Path = Path("/data")
     # The built web app; served at / when it exists.
     web_dist: Path | None = None
@@ -20,7 +20,7 @@ class Settings(BaseSettings):
     packed_models_dir: Path | None = None
     # Built documentation (Sphinx HTML) served at /docs: the user guide in guide/.
     docs_dir: Path | None = None
-    topobathykit_url: str = "http://garnet.internal:9595"
+    topobathykit_url: str = "http://127.0.0.1:9595"
     # Cloudflare Access: team domain (https://<team>.cloudflareaccess.com) and application audience tag.
     # Both empty means local development, where writes are allowed only from the loopback interface.
     access_team_domain: str = ""

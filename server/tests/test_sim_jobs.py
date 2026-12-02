@@ -26,8 +26,8 @@ def hub(client: TestClient) -> TestClient:
     client.app.state.settings = settings.model_copy(  # type: ignore[attr-defined]
         update={
             "runner_tokens": [
-                f"garnet:{hashlib.sha256(TOKEN.encode()).hexdigest()}",
-                f"coriolis:{hashlib.sha256(b'other-secret').hexdigest()}",
+                f"hub-host:{hashlib.sha256(TOKEN.encode()).hexdigest()}",
+                f"workstation:{hashlib.sha256(b'other-secret').hexdigest()}",
             ]
         }
     )
@@ -188,14 +188,14 @@ def test_cancel_retry_and_stale_runners(hub: TestClient) -> None:
     catalog = hub.app.state.catalog  # type: ignore[attr-defined]
     job = new_job(hub)
     jid = job["id"]
-    claimed = claim(catalog, "garnet", ["cpu"])
+    claimed = claim(catalog, "hub-host", ["cpu"])
     assert claimed is not None and claimed["id"] == jid
     later = datetime.now(UTC) + timedelta(seconds=STALE_AFTER_S + 5)
     assert reap(catalog, later) == 1
     row = hub.get(f"/api/sim/jobs/{jid}").json()
     assert row["status"] == "queued" and "stopped reporting" in row["error"]
     for _ in range(MAX_ATTEMPTS - 1):
-        assert claim(catalog, "garnet", ["cpu"]) is not None
+        assert claim(catalog, "hub-host", ["cpu"]) is not None
     reap(catalog, later + timedelta(seconds=STALE_AFTER_S + 5))
     assert hub.get(f"/api/sim/jobs/{jid}").json()["status"] == "error"
 

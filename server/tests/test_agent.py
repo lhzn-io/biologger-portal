@@ -63,7 +63,7 @@ def test_service_tokens_are_named_agents(hub: TestClient) -> None:
     assert hub.get("/api/me", headers=token(email="Editor@example.org")).json()["editor"] is True
     assert hub.get("/api/me", headers=token(email="reader@example.org")).json()["editor"] is False
     assert hub.get("/api/me", headers=token(email="editor@example.org", aud="other")).status_code == 401
-    # Without a token (the VPN) the agent API is closed.
+    # Without a token (the private network) the agent API is closed.
     assert hub.get("/api/agent/status").status_code == 403
 
 
@@ -83,10 +83,10 @@ def test_queue_runs_and_wait_for_them(hub: TestClient) -> None:
     assert still["status"] == "queued" and time.monotonic() - started >= 0.3
 
     catalog = hub.app.state.catalog  # type: ignore[attr-defined]
-    assert claim(catalog, "garnet", ["cpu"]) is not None
+    assert claim(catalog, "hub-host", ["cpu"]) is not None
     status = hub.get("/api/agent/status", headers=SCRIPT).json()
     assert status["queue"] == {"claimed": 1} and status["deployments"] >= 2
-    assert status["runners"][0]["runner"] == "garnet" and status["runners"][0]["running_job"] == jid
+    assert status["runners"][0]["runner"] == "hub-host" and status["runners"][0]["running_job"] == jid
 
     cancel(catalog, jid)
     started = time.monotonic()

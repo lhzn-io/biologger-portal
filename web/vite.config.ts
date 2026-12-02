@@ -7,7 +7,7 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 
 // The server runs on 127.0.0.1:8797. Proxy targets use the IPv4 loopback, not "localhost": Node 17+ resolves
-// localhost to ::1 first, which the server does not bind (agent-lab constraint 2).
+// localhost to ::1 first, which the server does not bind.
 const SERVER = "http://127.0.0.1:8797";
 
 // Packed animal models for the dev server only (deploy/models/pack-dev.sh writes them). They stay out of

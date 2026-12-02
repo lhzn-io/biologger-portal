@@ -3,7 +3,7 @@
  * product, so the publish step packs them into this viewer's own encrypted format (deploy/models/pack-models.mjs)
  * under a key compiled into the build. Without the key or the packed files, the view falls back to a plain marker.
  * Decryption uses WebCrypto where the page has it (https or localhost); on plain http, such as the hub read over
- * the VPN, a JavaScript AES-GCM (@noble/ciphers) is loaded instead, only then.
+ * the private network, a JavaScript AES-GCM (@noble/ciphers) is loaded instead, only then.
  */
 import * as THREE from "three";
 

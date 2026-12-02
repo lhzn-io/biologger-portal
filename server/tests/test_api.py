@@ -51,7 +51,7 @@ def test_access_configured_reads_open_writes_need_a_valid_token(settings: Settin
         )
     )
     c = TestClient(app)
-    # No token: the hub read on the VPN, anonymous and read-only.
+    # No token: the hub read on the private network, anonymous and read-only.
     assert c.get("/api/deployments").status_code == 200
     me = c.get("/api/me").json()
     assert me == {"email": "anonymous", "editor": False, "signin_url": "https://hub.example.org"}
