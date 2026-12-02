@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeMethods, gap, methodsText, sheetUtc } from "./methods";
+import { describeMethods, gap, GUIDE, methodsText, sheetUtc } from "./methods";
 import { parseTrack, type PipelineStep, type TrackManifest } from "./track";
 
 const NAMES = ["t", "north_m", "east_m", "depth_m", "heading_deg", "pitch_deg", "roll_deg", "vedba"];
@@ -67,9 +67,9 @@ describe("methods section", () => {
     expect(by.Placement).toContain("ended 512 km from the end fix");
     expect(by.Placement).toContain("turned 164° about the release point and scaled by 0.60");
     expect(by.Placement).toContain("about 0.60 m/s");
-    expect(x.cautions.some((c) => c.startsWith("Pinning had to turn the track 164°"))).toBe(true);
-    expect(x.cautions.some((c) => c.startsWith("Pinning shrank the track by 0.60"))).toBe(false);
-    expect(x.cautions.some((c) => c.startsWith("The end position was fixed at 2026-07-28 15:00 UTC, 1 h 10 min after"))).toBe(true);
+    expect(x.cautions.some((c) => c.text.startsWith("Pinning had to turn the track 164°"))).toBe(true);
+    expect(x.cautions.some((c) => c.text.startsWith("Pinning shrank the track by 0.60"))).toBe(false);
+    expect(x.cautions.some((c) => c.text.startsWith("The end position was fixed at 2026-07-28 15:00 UTC, 1 h 10 min after"))).toBe(true);
     expect(x.sheet).toEqual([
       { label: "Package", text: "dorsal muscle, intramuscular darts, forward-facing" },
       { label: "Notes", text: "remaining axy data captures 2 instances of the package moving" },
@@ -86,10 +86,10 @@ describe("methods section", () => {
     });
     const x = describeMethods(tr);
     expect(x.steps.find((s) => s.label === "Speed through the water")!.text).toContain("ODBA (g) times 2 m/s per g");
-    expect(x.cautions[0]).toMatch(/^The speed through the water is ODBA-scaled/);
-    expect(x.cautions.some((c) => /^The tag's record starts 57 h after the release fix/.test(c))).toBe(true);
-    expect(x.cautions.some((c) => c.startsWith("Pinning stretched the track by 5.34"))).toBe(true);
-    expect(x.cautions.some((c) => c.includes("ODBA-scaled with an unfitted factor"))).toBe(true);
+    expect(x.cautions[0]!.text).toMatch(/^The speed through the water is ODBA-scaled/);
+    expect(x.cautions.some((c) => /^The tag's record starts 57 h after the release fix/.test(c.text))).toBe(true);
+    expect(x.cautions.some((c) => c.text.startsWith("Pinning stretched the track by 5.34"))).toBe(true);
+    expect(x.cautions.some((c) => c.text.includes("ODBA-scaled with an unfitted factor"))).toBe(true);
   });
 
   it("raises nothing for a dead-reckoned run with a current and states the line for fix interpolation", () => {
@@ -110,6 +110,39 @@ describe("methods section", () => {
 
   it("shows notes written into the run", () => {
     const x = describeMethods(track({ provenance: { sim_git_commit: "x", sim_git_dirty: false, notes: ["Tag moved at 2026-08-01 04:10 UTC."] } }));
-    expect(x.cautions).toContain("Tag moved at 2026-08-01 04:10 UTC.");
+    expect(x.cautions.map((c) => c.text)).toContain("Tag moved at 2026-08-01 04:10 UTC.");
+  });
+
+  it("links each caution to the guide's account of its method", () => {
+    const x = describeMethods(
+      track({
+        t0: 1782691200,
+        fixes: [fix("start", 1782485700)],
+        track_model_used: "fix_pinned",
+        pipeline: [step("dead_reckoning", "constant", { constant_speed_m_s: 1 }), step("placement", "fix_pinned", { scale: 0.92, rotation_deg: -180 })],
+      }),
+    );
+    expect(x.cautions.map((c) => c.guide)).toEqual([GUIDE.pinning, GUIDE.timing]);
+    expect(x.steps.find((s) => s.label === "Placement")!.guide).toBe(GUIDE.pinning);
+  });
+
+  it("describes each mount when the package moved (WHOI.002_20260626, two mounts)", () => {
+    const x = describeMethods(
+      track({
+        pipeline: [
+          step("orientation", "per_mount", {
+            mounts: [
+              { start_utc: null, mount_yaw_deg: 180, attachment_pitch_deg: -9.663, attachment_roll_deg: 7.881 },
+              { start_utc: "2026-07-03T09:59:00+00:00", mount_yaw_deg: 54, attachment_pitch_deg: 15.835, attachment_roll_deg: -133.382 },
+            ],
+          }),
+          step("dead_reckoning", "constant", { constant_speed_m_s: 1 }),
+        ],
+      }),
+    );
+    const heading = x.steps.find((s) => s.label === "Heading")!.text;
+    expect(heading).toContain("fitted separately for each of its 2 mounts");
+    expect(heading).toContain("from the start: tag turned 180.0° on the animal, attachment pitch -9.7°, roll 7.9°");
+    expect(heading).toContain("from 2026-07-03 09:59 UTC: tag turned 54.0° on the animal, attachment pitch 15.8°, roll -133.4°");
   });
 });

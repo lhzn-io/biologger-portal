@@ -126,7 +126,53 @@ sheet (:src:`web/src/viewer/methods.ts`):
 - any note written into the run at export (``provenance.notes``).
 
 The section does not judge the sheet's notes: a note such as "the package moved twice" bears on the
-heading step above and is shown beside it. The Collect tray copies the section as text.
+heading step above and is shown beside it. Each caution and each step links to the part of this guide
+that explains its method, below. The Collect tray copies the section as text.
+
+Heading and package moves
+~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The heading comes from the tag's magnetometer, tilt-compensated with its accelerometer. To turn the
+tag's axes into the animal's, biologger-sim fits the package's position on the animal from the record:
+the attachment pitch and roll, and the tag's yaw on the animal. Runs without an ``orientation`` step
+use one position for the whole record, so when the package moved on the animal, the headings after
+the move are off by the change and dead reckoning runs in the wrong direction.
+Runs with an ``orientation`` step split the record at each move and fit each mount separately; the
+methods section lists the mounts with their start times and angles. A move found in the record but
+not listed in the metadata sheet, or the reverse, is worth checking against the tag's raw
+accelerometer.
+
+Speed through the water
+~~~~~~~~~~~~~~~~~~~~~~~
+
+The tags carry no speed sensor. Dead reckoning moves the animal at an assumed constant speed through
+the water, 1.0 m/s unless the export set another. Distances along a dead-reckoned track therefore scale
+with that assumption. ODBA-scaled speed (ODBA times a factor) is available in biologger-sim but is not
+used for shared runs: a depth-rate check on six deployments gave 0.6 to 1.0 m/s, nearly independent of
+ODBA.
+
+Pinning to the end fix
+~~~~~~~~~~~~~~~~~~~~~~
+
+Dead reckoning from the release fix drifts away from the truth, and by the end it misses the end fix,
+by tens to hundreds of kilometers over days. A pinned track (``fix_pinned``) turns the whole
+dead-reckoned track about the release point and scales it, so it ends exactly on the end fix. Both
+fixes are then right, and the path between them keeps the dead-reckoned shape. A small turn and a
+scale near 1 mean the headings and the assumed speed roughly agree with the fixes. A large turn (45
+degrees or more) means the dead-reckoned headings point well away from where the animal went, as when
+a package moved on the animal or a sensor sign is wrong, so positions between the fixes are unreliable
+even though both ends are right. A large scale (a factor of 2 or more) means the assumed speed, the
+headings or the current are off by about that factor. An unpinned track (``dead_reckoning``) is drawn
+dashed and shows how far the dead reckoning missed.
+
+Release and end-fix timing
+~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The release fix is where and when the animal was let go; the end fix is the position after the tag
+came off (a satellite fix of the floating package). When the tag's record starts after release, the
+track starts at the release position at the record's first sample, so the movement in between is
+missing. When the end position was fixed some time after the record ends, the package drifted in
+between, and pinning folds that drift into the track.
 
 Tags without a magnetometer
 ---------------------------

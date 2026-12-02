@@ -544,13 +544,15 @@ function MethodsPanel({ id, depId, runId, commit, methods }: { id: string; depId
         {methods.cautions.length > 0 && (
           <ul className="list-disc space-y-1 rounded border border-warn/40 bg-warn/5 py-2 pl-6 pr-3 text-warn" role="note" aria-label="Cautions">
             {methods.cautions.map((c) => (
-              <li key={c}>{c}</li>
+              <li key={c.text}>
+                {c.text} <GuideLink to={c.guide} />
+              </li>
             ))}
           </ul>
         )}
         <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1">
           {methods.steps.map((s) => (
-            <MethodRow key={s.label} label={s.label} text={s.text} />
+            <MethodRow key={s.label} label={s.label} text={s.text} guide={s.guide} />
           ))}
         </dl>
         {methods.sheet.length > 0 && (
@@ -571,11 +573,19 @@ function MethodsPanel({ id, depId, runId, commit, methods }: { id: string; depId
   );
 }
 
-function MethodRow({ label, text }: { label: string; text: string }) {
+function MethodRow({ label, text, guide }: { label: string; text: string; guide?: string }) {
   return (
     <>
       <dt className="text-muted">{label}</dt>
-      <dd>{text}</dd>
+      <dd>
+        {text}
+        {guide && (
+          <>
+            {" "}
+            <GuideLink to={guide} />
+          </>
+        )}
+      </dd>
     </>
   );
 }
