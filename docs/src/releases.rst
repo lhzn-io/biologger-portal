@@ -30,6 +30,12 @@ each release is tagged in the repository
 - **Safer updates.** While a new version spreads, a browser could be sent the start page in place of
   one of its script files and keep it, leaving blank pages. Such a request now gets a not-found that
   is never cached, and a page whose script fails to load reloads once.
+- **Known issue: seafloor placement.** The viewer reads each seafloor crop as if its rows were evenly
+  spaced in latitude; they are evenly spaced in Web Mercator. Seafloor depths, the height above the
+  seafloor and the 3D terrain are therefore read up to about 1 km north or south of the track position
+  in the middle of a crop (774 m for WHOI.002's pinned track), and correctly at its north and south
+  edges. Over flat bottom the effect is small; over a canyon wall it is not. Track positions are not
+  affected. Every version so far has this; the fix is planned for the next release.
 
 .. _v0.4.6:
 

@@ -29,7 +29,8 @@ the charts along the track (:src:`web/src/routes/TrackPage.tsx`).
 is reconstructed by the track model named in the header (``dead_reckoning``, ``fix_pinned`` or
 ``fix_interpolation``), not observed. The seafloor depths in the readout and the charts are read from
 the fused DEM (digital elevation model) at the reconstructed position, so they are only as good as
-the position.
+the position. In this release they are also read up to about 1 km north or south of that position
+(see :ref:`v0.4.7`).
 
 **The header** gives the track model, the sample count and rate, and the run ID. It adds:
 
