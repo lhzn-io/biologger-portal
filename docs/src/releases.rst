@@ -26,14 +26,18 @@ here. The code changes are on GitHub:
 - **Water temperature** (0.4.4). The tag's own temperature, in the readout, a chart, a timeline series and a track
   color. See :doc:`viewer` ("Water temperature").
 - **Thermoclines from the tag** (0.4.8). Each descent and ascent is a temperature profile; the depths where
-  temperature falls fastest are drawn as upper and lower lines on the timeline and the depth chart, with a profile
-  chart for the pass nearest the cursor and translucent disks under the animal in the 3D view. On
+  temperature falls fastest are drawn as upper and lower lines on the timeline and the depth chart, with each
+  pass's profile (since 0.5.2, a click on its column in the temperature section) and translucent disks under the animal in the 3D view. On
   WHOI.001_20250827 the upper layer is at 15 to 29 m and the lower at 229 to 289 m. See :doc:`viewer`
   ("Thermoclines").
 - **The whole deployment's temperature section** (0.5.1). A chart with every pass of the animal as a
   column of measured temperatures and each pass's thermoclines marked, so how the layers move over a
   deployment reads at a glance. Layer lines now join only passes at most 12 hours apart. See
   :doc:`viewer` ("Thermoclines").
+- **A time window for the charts** (0.5.2). Zoom the charts to an hour, six hours or a day, or drag
+  out any stretch; a narrower window draws finer, down to every sample. The depth chart's square-root
+  axis gives the upper 100 m room, and a pass's temperature profile opens from its column in the
+  section. See :doc:`viewer` ("Time window").
 - **The temperature colors' middle** (0.4.8). A slider puts the color ramp's middle at a chosen temperature, so
   the track splits into cooler and warmer water at a glance.
 - **The animal over the seafloor, and a north arrow** (0.4.4). Seafloor and height-above-seafloor series on the
@@ -70,6 +74,36 @@ here. The code changes are on GitHub:
 - **The 3D line keeps its end after zooming in** (0.4.8).
 - **Known issue.** Seafloor depths and the 3D terrain are read up to about 1 km north or south of the track in
   the middle of a terrain crop; track positions are not affected (see 0.4.7).
+
+.. _v0.5.2:
+
+0.5.2 (2026-12-02)
+------------------
+
+- **Depth chart on a square-root axis.** The upper 100 m, where the thermoclines are, now has room
+  above a seafloor kilometers down; rules at 0, 25, 100, 250, 500 m and on to the seafloor. On
+  WHOI.001_20260728 the upper layer's 13 to 33 m changes from pass to pass were under a pixel on the
+  linear axis.
+- **Thermocline colors.** Upper layer cyan and lower fuchsia on the timeline, the depth chart, the
+  temperature profile and the temperature section (light gray before, close to the seafloor line).
+  The 3D disks stay gray.
+- **A pass's profile opens from the temperature section.** A click on a column moves the cursor to
+  that pass and opens its temperature profile over the chart; Esc or a click elsewhere closes it.
+  The separate *Temperature profile* chart, which showed the pass nearest the cursor without saying
+  when in the deployment it was, is gone.
+- **A time window for the charts.** A bar under the time track chooses the stretch the charts and the
+  temperature section show (drag on it, or 1 h, 6 h, 1 day and Fit), Ctrl and the mouse wheel zoom
+  over a chart, and a double-click resets. Each chart's 1,500 points spread over the window, so 6
+  hours draws a point every 15 seconds instead of every 8 minutes. The window is in the link
+  (``w=``). Shift with an arrow key on the time track jumps between passes, and each chart has a
+  *taller* button.
+- **A link to each chart.** A chain button at the top right of every chart copies a link to the
+  page as shown, cursor, time window and camera included, that opens scrolled to that chart. On the
+  temperature section the link also opens the pass whose profile is open (``pass=``), so one
+  ascent can be shared directly.
+- **Guide links as a book.** Links into this guide, on every page, are a small open-book button
+  instead of the word *Guide*; hovering names the section. A pass profile's note is two lines and
+  links to the method.
 
 .. _v0.5.1:
 
