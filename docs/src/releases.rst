@@ -30,6 +30,10 @@ here. The code changes are on GitHub:
   chart for the pass nearest the cursor and translucent disks under the animal in the 3D view. On
   WHOI.001_20250827 the upper layer is at 15 to 29 m and the lower at 229 to 289 m. See :doc:`viewer`
   ("Thermoclines").
+- **The whole deployment's temperature section** (0.5.1). A chart with every pass of the animal as a
+  column of measured temperatures and each pass's thermoclines marked, so how the layers move over a
+  deployment reads at a glance. Layer lines now join only passes at most 12 hours apart. See
+  :doc:`viewer` ("Thermoclines").
 - **The temperature colors' middle** (0.4.8). A slider puts the color ramp's middle at a chosen temperature, so
   the track splits into cooler and warmer water at a glance.
 - **The animal over the seafloor, and a north arrow** (0.4.4). Seafloor and height-above-seafloor series on the
@@ -66,6 +70,22 @@ here. The code changes are on GitHub:
 - **The 3D line keeps its end after zooming in** (0.4.8).
 - **Known issue.** Seafloor depths and the 3D terrain are read up to about 1 km north or south of the track in
   the middle of a terrain crop; track positions are not affected (see 0.4.7).
+
+.. _v0.5.1:
+
+0.5.1 (2026-12-02)
+------------------
+
+- **Temperature section.** Under the temperature profile, a new chart shows the whole deployment:
+  each pass of the animal through the water as a column colored by the temperatures it measured,
+  over only the depths it sampled, with each pass's upper and lower thermocline and its band, the
+  animal's depth and the night shading. A click moves the cursor. On WHOI.001_20260728 it shows the
+  upper layer between 13 and 33 m over 8.7 days and the animal at 10 to 25 m each night.
+- **Partial passes.** Excursions from 15 m to 40 m and back now give an estimate of the upper layer's
+  top part, drawn fainter on the section chart and not joined into the layer lines.
+- **Layer lines join passes at most 12 hours apart** (24 before), so a dusk ascent and the next dawn
+  descent are joined but the day between a dawn descent and a dusk ascent, when no pass measures the
+  layer, is left empty.
 
 .. _v0.5.0:
 
