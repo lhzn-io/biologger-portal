@@ -9,7 +9,7 @@ tag; its ``email`` claim is the user, an editor if listed in ``PORTAL_EDITORS``.
 with an Access service token instead: its JWT names the token's client ID (``common_name``) and no
 email, and a client ID listed in ``PORTAL_AGENTS`` as ``name:client_id`` acts as the editor
 ``agent:<name>``; other service tokens are refused. A request without a token (the hub read directly
-on the lab VPN) is anonymous and read-only; a token that fails verification is refused. Without Access settings (local development) the user is
+on the private network) is anonymous and read-only; a token that fails verification is refused. Without Access settings (local development) the user is
 ``PORTAL_DEV_USER`` if set, else anonymous and read-only.
 """
 

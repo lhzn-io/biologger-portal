@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Long Horizon Observatory
 # Licensed under the Apache License, Version 2.0. See LICENSE file for details.
 
-"""The runners' side of the simulation queue (see sim_jobs.py), reached over the lab VPN.
+"""The runners' side of the simulation queue (see sim_jobs.py), reached over the private network.
 
 Each runner has a bearer token; the hub keeps only its SHA-256, as ``name:hexdigest`` entries in
 ``PORTAL_RUNNER_TOKENS``. A bundle is track.json, track.f32, track.geojson and the run's resolved

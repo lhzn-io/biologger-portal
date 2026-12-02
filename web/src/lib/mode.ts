@@ -1,7 +1,7 @@
 /**
  * Published mode: the Cloudflare viewer is built with VITE_PUBLISHED=1 and reads the static snapshot that
  * `biologger-portal publish` writes (data/v1/, mirroring the hub's API) instead of calling the hub. The hub,
- * on the lab VPN, keeps registration, validation and editing.
+ * on the private network, keeps registration, validation and editing.
  */
 
 const DATA = "/data/v1";

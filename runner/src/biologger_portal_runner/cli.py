@@ -5,7 +5,7 @@
 
 Settings come from the environment or an env file (KEY=VALUE lines, see deploy/runner/runner.env.example):
 
-PORTAL_RUNNER_HUB         the hub's base URL (default http://garnet.internal:8797)
+PORTAL_RUNNER_HUB         the hub's base URL (default http://127.0.0.1:8797)
 PORTAL_RUNNER_TOKEN_FILE  a file holding this runner's token (required; the hub keeps only its SHA-256)
 PORTAL_RUNNER_BACKENDS    comma-separated backends this runner offers (default cpu)
 PORTAL_RUNNER_SIM         the biologger-sim command (default: biologger-sim beside this program)
@@ -62,7 +62,7 @@ def options(env: dict[str, str]) -> tuple[str, str, Options, float]:
     token = Path(token_file).expanduser().read_text().strip()
     if not token:
         raise SystemExit(f"{token_file} is empty")
-    hub = env.get("PORTAL_RUNNER_HUB", "http://garnet.internal:8797")
+    hub = env.get("PORTAL_RUNNER_HUB", "http://127.0.0.1:8797")
     sim = shlex.split(env["PORTAL_RUNNER_SIM"]) if env.get("PORTAL_RUNNER_SIM") else default_sim()
     work = Path(env.get("PORTAL_RUNNER_WORK", "~/.cache/biologger-portal-runner")).expanduser()
     work.mkdir(parents=True, exist_ok=True)

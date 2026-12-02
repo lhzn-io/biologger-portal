@@ -1,4 +1,4 @@
--- Simulation runs: a queue of biologger-sim export-track jobs that runners (garnet, coriolis) claim over the VPN.
+-- Simulation runs: a queue of biologger-sim export-track jobs that runners claim over the private network.
 CREATE TABLE sim_batch (
   id INTEGER PRIMARY KEY,
   label TEXT NOT NULL DEFAULT '',

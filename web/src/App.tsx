@@ -96,7 +96,7 @@ export default function App() {
             path="/register"
             element={
               published ? (
-                <Placeholder title="Register" note="Registration, validation and metadata edits happen on the hub, on the lab VPN." />
+                <Placeholder title="Register" note="Registration, validation and metadata edits happen on the hub." />
               ) : (
                 <Register />
               )

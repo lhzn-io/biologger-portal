@@ -113,6 +113,6 @@ describe("App, published", () => {
     vi.stubEnv("VITE_PUBLISHED", "1");
     stubApi();
     renderAt("/register");
-    expect(await screen.findByText(/happen on the hub, on the lab VPN/)).toBeTruthy();
+    expect(await screen.findByText(/happen on the hub\./)).toBeTruthy();
   });
 });

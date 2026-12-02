@@ -5,7 +5,7 @@
 
 The database lives in ``<datasets>/.portal/catalog.db``. It uses delete-journal mode, not WAL: the
 datasets folder is a macOS host-shared mount inside the container, where WAL's shared-memory locking
-fails with "disk I/O error" (agent-lab constraint 1).
+fails with "disk I/O error".
 """
 
 import json
