@@ -43,7 +43,55 @@ function dive(bottom: number, rate = 0.4, pause?: { at: number; s: number }) {
   return { n, at };
 }
 
+/** A depth function through (seconds, meters) key points, linear between them. */
+function keyed(points: [number, number][]) {
+  const n = points[points.length - 1]![0] + 1;
+  const at = (s: number) => {
+    let k = 0;
+    while (k + 1 < points.length - 1 && points[k + 1]![0] <= s) k++;
+    const [t0, z0] = points[k]!;
+    const [t1, z1] = points[k + 1]!;
+    return z0 + ((z1 - z0) * (s - t0)) / (t1 - t0 || 1);
+  };
+  return { n, at };
+}
+
 describe("thermocline", () => {
+  it("counts a short dip as a partial pass, kept out of the layer lines", () => {
+    // Surface, a full dive to 400 m and back, three hours at the surface with one dip to 50 m, then another full dive.
+    const h = 3600;
+    const { n, at } = keyed([
+      [0, 2], [h, 2], [h + 1000, 400], [2 * h, 400], [2 * h + 1000, 2],
+      [3.5 * h, 2], [3.5 * h + 150, 50], [3.5 * h + 300, 2],
+      [5 * h, 2], [5 * h + 1000, 400], [6 * h, 400], [6 * h + 1000, 2], [7 * h, 2],
+    ]);
+    const tr = track(n, at, water([[25, 4, 4], [200, 6, 20]]));
+    const all = thermoclines(tr);
+    const partial = all.filter((x) => x.partial);
+    expect(all.filter((x) => !x.partial)).toHaveLength(4);
+    expect(partial.length).toBeGreaterThanOrEqual(1);
+    expect(partial.every((x) => x.layers.length <= 1)).toBe(true);
+    expect(Math.abs(partial[0]!.layers[0]!.peak - 25)).toBeLessThanOrEqual(4);
+    expect(transitNear(tr, tr.manifest.t0 + 3.5 * h + 150)!.partial).toBe(false);
+    // The bins a pass sampled: the dip reaches 50 m, not the 200 m layer.
+    expect(partial[0]!.sampled.length).toBeLessThan(40);
+  });
+
+  it("joins full passes at most 12 h apart and leaves longer gaps empty", () => {
+    const h = 3600;
+    const dives = (gapH: number) =>
+      keyed([
+        [0, 2], [h, 2], [h + 1000, 400], [2 * h, 400], [2 * h + 1000, 2],
+        [(2 + gapH) * h, 2], [(2 + gapH) * h + 1000, 400], [(3 + gapH) * h, 400], [(3 + gapH) * h + 1000, 2], [(4 + gapH) * h, 2],
+      ]);
+    const T = water([[30, 4, 5]]);
+    const near = dives(9);
+    const far = dives(16);
+    const mid = (gapH: number) => Math.round((2 + gapH / 2) * h);
+    expect(Number.isFinite(layerDepths(track(near.n, near.at, T), 0)[mid(9)]!)).toBe(true);
+    expect(Number.isNaN(layerDepths(track(far.n, far.at, T), 0)[mid(16)]!)).toBe(true);
+  });
+
   it("finds a descent and an ascent through 300 m", () => {
     const { n, at } = dive(600);
     const tr = track(n, at, water([[40, 3, 6]]));

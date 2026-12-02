@@ -115,7 +115,7 @@ export const STRIP_SERIES: StripSeries[] = [
       dash: k ? "2 3" : "6 3",
       note:
         "Depth where temperature falls fastest, from the tag's own descents and ascents (each one a temperature " +
-        "profile); joined between passes up to a day apart, held 6 h around a single pass",
+        "profile); joined between full passes up to 12 h apart, held 6 h around a single pass",
       values: (t) => (thermoclines(t).some((tr) => tr.layers[k]) ? layerDepths(t, k) : null),
     }),
   ),

@@ -12,6 +12,11 @@ export const SHALLOW_M = 15;
 export const DEEP_M = 300;
 /** A track that never reaches DEEP_M uses transits to this depth instead (upper layers only). */
 export const SHALLOW_DEEP_M = 60;
+/** Shorter excursions from SHALLOW_M to this depth (m) and back, mostly at night, count as partial passes: they sample
+ * the top of the upper layer only, so they give its upper estimate but are not joined into the layer lines. */
+export const DIP_M = 40;
+/** Readings this long (s) on either side of a partial pass join its profile (short: night excursions are minutes apart). */
+export const DIP_PRE_S = 5 * 60;
 /** Longest transit (s): slower passes are not one profile. */
 export const MAX_TRANSIT_S = 120 * 60;
 /** Readings this long (s) on either side of a pass join its profile, so the surface layer and the water below
@@ -33,8 +38,10 @@ export const MIN_DROP_C = 1;
 export const MERGE_M = 30;
 /** At most this many layers per transit: the largest drops, named upper and lower by depth. */
 export const MAX_LAYERS = 2;
-/** Between two transits that both show a layer, its depth is interpolated when they are at most this far apart (s). */
-export const BRIDGE_S = 24 * 3600;
+/** Between two full passes that both show a layer, its depth is interpolated when they are at most this far apart
+ * (s): a dusk ascent and the next dawn descent are joined, a dawn descent and the dusk ascent 15 h later are not (the
+ * animal spends the day deep and far away, and no pass measures the layer in between). */
+export const BRIDGE_S = 12 * 3600;
 /** A descent and the next ascent are compared for sensor lag only when this close (s): over longer spans the water
  * itself changes (WHOI.001_20250827's upper layer rose 10 m between dawn and dusk). */
 export const LAG_PAIR_S = 3 * 3600;
@@ -65,6 +72,11 @@ export interface Transit {
   /** Profile: bin-center depths (m) and smoothed temperature (degC). */
   depth: Float32Array;
   temp: Float32Array;
+  /** Which bins the pass's own readings fell in (1); the others are filled between neighbors. */
+  sampled: Uint8Array;
+  /** A short excursion to DIP_M rather than a full pass: only its upper layer is kept, and it is not joined into the
+   * layer lines. */
+  partial: boolean;
   /** Layers by depth, shallowest first. */
   layers: ThermoLayer[];
   /** How much deeper (m) the descent reads each temperature than the ascent that follows within LAG_PAIR_S, over 10 to
@@ -94,7 +106,7 @@ export function findTransits(track: Track, deep: number): { i0: number; i1: numb
 }
 
 /** Median temperature per BIN_M bin over samples [a, b], empty bins filled linearly, smoothed over SMOOTH_BINS. */
-export function profileOf(track: Track, a: number, b: number): { depth: Float32Array; temp: Float32Array } | null {
+export function profileOf(track: Track, a: number, b: number): { depth: Float32Array; temp: Float32Array; sampled: Uint8Array } | null {
   const T = track.temperature!;
   let zmax = -Infinity;
   for (let i = a; i <= b; i++) if (Number.isFinite(track.depth[i]!) && Number.isFinite(T[i]!)) zmax = Math.max(zmax, track.depth[i]!);
@@ -132,7 +144,8 @@ export function profileOf(track: Track, a: number, b: number): { depth: Float32A
     return s / SMOOTH_BINS;
   });
   const depth = Float32Array.from({ length: nb }, (_, j) => (j + 0.5) * BIN_M);
-  return { depth, temp };
+  const sampled = Uint8Array.from(med, (v) => (Number.isFinite(v) ? 1 : 0));
+  return { depth, temp, sampled };
 }
 
 /** Fall rate -dT/dz (degC/m) at each bin, centered differences inside and one-sided at the ends. */
@@ -207,20 +220,31 @@ export function thermoclines(track: Track): Transit[] {
     let zmax = -Infinity;
     for (let i = 0; i < track.count; i++) if (track.depth[i]! > zmax) zmax = track.depth[i]!;
     const deep = zmax >= DEEP_M ? DEEP_M : SHALLOW_DEEP_M;
-    const pre = Math.round(PRE_S * (track.manifest.rate_hz || 1));
-    for (const { i0, i1, dir } of findTransits(track, deep)) {
-      const a = Math.max(0, i0 - pre);
-      const b = Math.min(track.count - 1, i1 + pre);
-      const p = profileOf(track, a, b);
-      if (!p) continue;
+    const hz = track.manifest.rate_hz || 1;
+    const add = (i0: number, i1: number, dir: "down" | "up", padS: number, partial: boolean) => {
+      const pad = Math.round(padS * hz);
+      const p = profileOf(track, Math.max(0, i0 - pad), Math.min(track.count - 1, i1 + pad));
+      if (!p) return;
       const tStart = timeOf(track, i0);
       const tEnd = timeOf(track, i1);
-      out.push({ dir, i0, i1, tStart, tEnd, t: (tStart + tEnd) / 2, ...p, layers: layersOf(p.depth, p.temp), lagM: null });
-    }
-    for (let k = 0; k < out.length; k++) {
-      const d = out[k]!;
+      const layers = layersOf(p.depth, p.temp);
+      out.push({ dir, i0, i1, tStart, tEnd, t: (tStart + tEnd) / 2, ...p, partial, layers: partial ? layers.slice(0, 1) : layers, lagM: null });
+    };
+    for (const { i0, i1, dir } of findTransits(track, deep)) add(i0, i1, dir, PRE_S, false);
+    // Partial passes: excursions to DIP_M that are not part of a full pass (within 10 min of one).
+    const full = out.map((x) => [x.tStart - 600, x.tEnd + 600] as const);
+    if (deep > DIP_M)
+      for (const { i0, i1, dir } of findTransits(track, DIP_M)) {
+        const t0 = timeOf(track, i0);
+        const t1 = timeOf(track, i1);
+        if (!full.some(([a, b]) => t0 < b && t1 > a)) add(i0, i1, dir, DIP_PRE_S, true);
+      }
+    out.sort((p, q) => p.tStart - q.tStart);
+    const passes = out.filter((x) => !x.partial);
+    for (let k = 0; k < passes.length; k++) {
+      const d = passes[k]!;
       if (d.dir !== "down") continue;
-      const u = out.slice(k + 1).find((x) => x.dir === "up");
+      const u = passes.slice(k + 1).find((x) => x.dir === "up");
       const shift = u && u.t - d.t <= LAG_PAIR_S ? profileShift(d, u) : null;
       // The ascent matches the descent's reading at depth z at z + shift; a lagging sensor makes the descent read
       // each temperature deeper than the ascent does, a negative shift, reported as a positive lag.
@@ -234,13 +258,14 @@ export function thermoclines(track: Track): Transit[] {
 const series = new WeakMap<Track, Float32Array[]>();
 
 /**
- * Depth (m) of layer `k` (0 upper, 1 lower) at every sample: interpolated in time between consecutive transits that
- * both show it when at most BRIDGE_S apart, held for HOLD_S around a transit otherwise, NaN elsewhere. Memoized.
+ * Depth (m) of layer `k` (0 upper, 1 lower) at every sample, from full passes only: interpolated in time between
+ * consecutive passes that both show it when at most BRIDGE_S apart, held for HOLD_S around a pass otherwise, NaN
+ * elsewhere. Memoized.
  */
 export function layerDepths(track: Track, k: 0 | 1): Float32Array {
   const hit = series.get(track);
   if (hit) return hit[k]!;
-  const transits = thermoclines(track);
+  const transits = thermoclines(track).filter((tr) => !tr.partial);
   const all = [0, 1].map((layer) => {
     const out = new Float32Array(track.count).fill(NaN);
     const pts = transits.flatMap((tr) => (tr.layers[layer] ? [{ t: tr.t, z: tr.layers[layer].peak }] : []));
@@ -273,9 +298,9 @@ export function isothermDepth(tr: Transit, temp: number): number | null {
   return null;
 }
 
-/** The transit whose middle is nearest `unix`, if within HOLD_S. */
+/** The full pass whose middle is nearest `unix`, if within HOLD_S. */
 export function transitNear(track: Track, unix: number): Transit | null {
   let best: Transit | null = null;
-  for (const tr of thermoclines(track)) if (!best || Math.abs(tr.t - unix) < Math.abs(best.t - unix)) best = tr;
+  for (const tr of thermoclines(track)) if (!tr.partial && (!best || Math.abs(tr.t - unix) < Math.abs(best.t - unix))) best = tr;
   return best && Math.abs(best.t - unix) <= HOLD_S ? best : null;
 }
