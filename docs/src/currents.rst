@@ -5,7 +5,8 @@ A deployment can carry several reconstructions of the same tag data. They differ
 track is placed and in whether the ocean current was added. A track is either dead-reckoned
 from the start fix, or pinned (stretched and turned so that it ends on the end fix). The
 biologger-sim documentation explains the method
-(`Tracks and ocean currents <../sim/tracks.html>`_). This page explains what the portal shows.
+(`Tracks and ocean currents <https://biologger-sim.docs.lhzn.io/tracks.html>`_). This page
+explains what the portal shows.
 Code links point to lhzn-io/biologger-portal on GitHub at the commit used to build this guide.
 
 How the current enters a track
@@ -48,7 +49,7 @@ Each pass moves the track less than the one before, usually by two to five times
 deployment of a few hours settles in a handful of passes and a multi-day one in more: the whale
 shark took 22. A track that has not settled after 30 passes is kept and marked "not converged".
 The simulator documentation gives the full method and its settings
-(`Where the current is sampled <../sim/tracks.html#where-the-current-is-sampled>`_).
+(`Where the current is sampled <https://biologger-sim.docs.lhzn.io/tracks.html#where-the-current-is-sampled>`_).
 
 Each pass adds the current before it places the track on the fixes. A pinned track therefore
 ends on the end fix with or without the current. For pinned tracks, the current changes the
@@ -179,4 +180,4 @@ Reading the comparison
   the current was sampled up to the last pass's shift (``pass_shift_max_m``) away from the drawn
   track. Keep that distance in mind before crediting a smaller miss to the current. The
   simulator's documentation describes the passes and gives the RED001 figures
-  (`Where the current is sampled <../sim/tracks.html#where-the-current-is-sampled>`_).
+  (`Where the current is sampled <https://biologger-sim.docs.lhzn.io/tracks.html#where-the-current-is-sampled>`_).
