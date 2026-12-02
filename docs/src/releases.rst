@@ -8,6 +8,15 @@ viewer, the top right shows the snapshot time instead; hover over it to see the 
 each release is tagged in the repository
 (`releases on GitHub <https://github.com/lhzn-io/biologger-portal/releases>`_).
 
+.. _v0.4.9:
+
+0.4.9 (2026-12-02)
+------------------
+
+- **Longer notes are easier to edit.** On the hub's deployment page, the metadata editor gives
+  ``notes`` and ``methods_note`` a box of four lines that wraps and can be enlarged, instead of a single line
+  that scrolled a note of a few sentences out of sight. Both keep their line breaks when shown.
+
 .. _v0.4.8:
 
 0.4.8 (2026-12-02)
