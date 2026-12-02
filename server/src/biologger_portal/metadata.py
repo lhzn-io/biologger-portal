@@ -3,7 +3,9 @@
 
 """Deployment metadata: the canonical schema, the lab's two sheets, and writes with an audit trail.
 
-The canonical schema is the 39-column ``Biologger Metadata-Xgladius.csv`` sheet. The older
+The canonical schema is the 39-column ``Biologger Metadata-Xgladius.csv`` sheet, plus the portal's own
+``methods_note`` (the team's note on how the deployment's tracks were made or will be improved, shown
+with the cautions on its track pages; edited in the portal, not in the lab's sheets). The older
 ``biologger_meta.csv`` (keyed by ``tag_id``) is mapped onto it; where both sheets describe one
 deployment, the Xgladius sheet wins field by field and the older sheet fills the blanks.
 Times are parsed with biologger-sim's ``parse_utc`` so the portal and the simulator agree.
@@ -58,6 +60,7 @@ CANONICAL_FIELDS: tuple[str, ...] = (
     "short_note",
     "notes",
     "current_link",
+    "methods_note",
 )
 
 # biologger_meta.csv column -> canonical field. Columns not listed keep their own name.

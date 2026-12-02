@@ -8,6 +8,34 @@ viewer, the top right shows the snapshot time instead; hover over it to see the 
 each release is tagged in the repository
 (`releases on GitHub <https://github.com/lhzn-io/biologger-portal/releases>`_).
 
+.. _v0.4.8:
+
+0.4.8 (2026-12-02)
+------------------
+
+- **The 3D track no longer loses its end when zooming in.** Close to the animal, the 3D view draws the
+  half hour around the cursor through every sample. When a track had first been drawn from farther out,
+  the extra points pushed the end of the line past the count the view drew first, and the last part of
+  the track was not drawn: on WHOI.002_20260626's pinned track, about 40 hours after a cursor on July 3.
+  A reload sometimes hid it. The line is now drawn whole at every distance.
+- **A late record start, explained.** When the tag's record starts well after the release fix, the
+  caution now says how the run handles the unrecorded time: dead reckoning starts from the release
+  position as if the animal had stayed there, with how far it could have gone at the assumed speed, and
+  pinning folds that movement into its turn and scale. A large pinning turn on such a run notes that part
+  of it may come from the late start. On WHOI.002_20260626 the record starts 57 h after release; at 1 m/s
+  the animal could have gone up to 206 km in that time. The guide's "Release and end-fix timing" says the
+  same.
+- **Package moves the run does not handle.** When the metadata sheet's notes say the package moved on
+  the animal and the run fits one attachment angle to the whole record, a caution now says so first:
+  the headings after each move are off by the change, and pinning's single turn and scale cannot undo
+  an error that starts partway through. WHOI.001_20260728's pinned track (two moves noted; turned 164
+  degrees, scaled by 0.60) shows it; a run split at the moves is not yet exported.
+- **A methods note per deployment.** A new deployment field, ``methods_note``, holds the team's note on
+  how the deployment's tracks were made or will be improved; its track pages show it with the cautions.
+  It is edited on the hub's deployment page and audited like the other fields. WHOI.002_20260626's says
+  that positions from its SPOT satellite tag during the deployment are expected, to tie dead reckoning
+  and pinning to more than the release and end fixes.
+
 .. _v0.4.7:
 
 0.4.7 (2026-12-01)
