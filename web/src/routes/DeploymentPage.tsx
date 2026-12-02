@@ -34,6 +34,8 @@ const GROUPS: { title: string; fields: string[] }[] = [
 
 // People's names stay on the hub; the published snapshot leaves these out (server metadata.PERSON_FIELDS).
 const PERSON_FIELDS = new Set(["deployment_team", "recovery_team"]);
+// Free-text fields that run to sentences: edited in a box that wraps, shown with their line breaks.
+const LONG_FIELDS = new Set(["notes", "methods_note"]);
 const shownFields = (fields: string[]) => (isPublished() ? fields.filter((f) => !PERSON_FIELDS.has(f)) : fields);
 
 export default function DeploymentPage() {
@@ -263,10 +265,18 @@ function Metadata({ data, editor }: { data: DeploymentDetail; editor: boolean })
             <legend className="mb-1 text-xs font-semibold text-muted uppercase">{g.title}</legend>
             <dl className="space-y-1 text-sm">
               {shownFields(g.fields).map((f) => (
-                <div key={f} className="grid grid-cols-[11rem_1fr] items-center gap-2">
+                <div key={f} className={`grid grid-cols-[11rem_1fr] gap-2 ${LONG_FIELDS.has(f) ? "items-start" : "items-center"}`}>
                   <dt className="font-mono text-xs text-muted">{f}</dt>
                   <dd>
-                    {draft ? (
+                    {draft && LONG_FIELDS.has(f) ? (
+                      <textarea
+                        aria-label={f}
+                        rows={4}
+                        className="w-full resize-y rounded border border-line bg-surface px-2 py-0.5"
+                        value={draft[f] ?? ""}
+                        onChange={(e) => setDraft({ ...draft, [f]: e.target.value })}
+                      />
+                    ) : draft ? (
                       <input
                         aria-label={f}
                         className="w-full rounded border border-line bg-surface px-2 py-0.5"
@@ -274,7 +284,9 @@ function Metadata({ data, editor }: { data: DeploymentDetail; editor: boolean })
                         onChange={(e) => setDraft({ ...draft, [f]: e.target.value })}
                       />
                     ) : (
-                      data.fields[f] || <span className="text-muted">--</span>
+                      (data.fields[f] && <span className={LONG_FIELDS.has(f) ? "whitespace-pre-line" : undefined}>{data.fields[f]}</span>) || (
+                        <span className="text-muted">--</span>
+                      )
                     )}
                   </dd>
                 </div>
