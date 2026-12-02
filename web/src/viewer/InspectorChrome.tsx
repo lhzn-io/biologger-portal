@@ -218,7 +218,7 @@ function InspectorInfo({ ref }: { ref: RefObject<HTMLDialogElement | null> }) {
           </div>
         </div>
         <p className="text-muted">
-          <GuideLink to="viewer.html#physics-inspector">More in the guide</GuideLink>
+          <GuideLink to="viewer.html#physics-inspector" />
         </p>
       </div>
     </dialog>

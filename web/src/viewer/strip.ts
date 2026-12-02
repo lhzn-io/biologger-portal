@@ -2,7 +2,7 @@
 import { elevationAt, type Dem } from "./dem";
 import { MOONRISE_DEG, moonElevation, moonLitFraction } from "./moon";
 import { solarElevation } from "./posture";
-import { layerDepths, thermoclines } from "./thermocline";
+import { THERMO_COLORS, layerDepths, thermoclines } from "./thermocline";
 import { indexAt, timeOf, type Track } from "./track";
 
 export interface StripSeries {
@@ -108,7 +108,7 @@ export const STRIP_SERIES: StripSeries[] = [
       key: k ? "thermo_lower" : "thermo_upper",
       label: k ? "lower thermocline" : "upper thermocline",
       unit: "m",
-      color: "#cbd5e1",
+      color: THERMO_COLORS[k],
       digits: 0,
       down: true,
       scale: "depth",
