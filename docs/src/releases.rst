@@ -8,6 +8,73 @@ viewer, the top right shows the snapshot time instead; hover over it to see the 
 each release is tagged in the repository
 (`releases on GitHub <https://github.com/lhzn-io/biologger-portal/releases>`_).
 
+.. _whats-new-0.5:
+
+What's new in 0.5
+-----------------
+
+The 0.5 series begins with what changed from 0.4.4 (2026-11-30) to 0.5.0 (2026-12-02). Each item names the
+release that brought it; the release sections below give every detail. Each later 0.5 release adds its highlights
+here. The code changes are on GitHub:
+`v0.4.4 to v0.5.0 <https://github.com/lhzn-io/biologger-portal/compare/v0.4.4...v0.5.0>`_.
+
+**Reading a track**
+
+- **Light and moon** (0.4.4). The timeline and charts shade nautical twilight apart from night at the animal's
+  position and time; a moon that is up tints the night silver, stronger when fuller, and the readout gives its lit
+  fraction and elevation. See :doc:`viewer` ("Twilight and night shading", "Moonlight").
+- **Water temperature** (0.4.4). The tag's own temperature, in the readout, a chart, a timeline series and a track
+  color. See :doc:`viewer` ("Water temperature").
+- **Thermoclines from the tag** (0.4.8). Each descent and ascent is a temperature profile; the depths where
+  temperature falls fastest are drawn as upper and lower lines on the timeline and the depth chart, with a profile
+  chart for the pass nearest the cursor and translucent disks under the animal in the 3D view. On
+  WHOI.001_20250827 the upper layer is at 15 to 29 m and the lower at 229 to 289 m. See :doc:`viewer`
+  ("Thermoclines").
+- **The temperature colors' middle** (0.4.8). A slider puts the color ramp's middle at a chosen temperature, so
+  the track splits into cooler and warmer water at a glance.
+- **The animal over the seafloor, and a north arrow** (0.4.4). Seafloor and height-above-seafloor series on the
+  timeline; a compass in the 3D view.
+- **Saved moments** (0.4.7). Save the moment at the cursor, with the view and camera, a title and a note; private
+  until shared with named people or everyone with access; listed on the Moments page, marked on the timeline, and
+  sent with an email button. See :doc:`viewer` ("Saved moments").
+
+**How a track was made**
+
+- **A methods section with cautions** (0.4.6, extended in 0.4.7 and 0.4.8). Each track page ends with how its run
+  was made: the record and fixes, the heading, the speed, the current and the placement, with the run's own
+  numbers. Cautions come first: a large pinning turn or stretch, an unconverged current, a record that starts
+  late, an end fix well after the record, a package move the run does not handle. Each links to the guide's account
+  of its method. See :doc:`viewer` ("How this track was made").
+- **A methods note per deployment** (0.4.8; easier to edit in 0.4.9). The team's note on how a deployment's tracks
+  were made or will be improved, shown with the cautions. WHOI.002_20260626's says that SPOT positions during the
+  deployment are expected.
+- **Assumed speed** (0.4.4). A speed that never changes is labeled as assumed: the tags carry no speed sensor.
+
+**Deployments**
+
+- **Two summer 2026 swordfish** (0.4.5), WHOI.002_20260626 and WHOI.001_20260728, not yet reviewed. WHOI.002's
+  record is split where its package moved on 2026-07-03, each part with its own attachment angles (0.4.7); its
+  record starts 57 h after release. WHOI.001_20260728's two package moves are not yet handled.
+- **The overview shows reviewed tracks** (0.4.5), over the seafloor relief, with runs not yet reviewed drawn faint.
+
+**Reliability**
+
+- **Links keep working** (0.4.5). A link to a run that was replaced or retired opens its successor or the reviewed
+  track, with a note.
+- **Tracks of any length** (0.4.5). Tracks are stored one file per day.
+- **Safer updates** (0.4.7). A browser is no longer left with blank pages while a new version spreads.
+- **The 3D line keeps its end after zooming in** (0.4.8).
+- **Known issue.** Seafloor depths and the 3D terrain are read up to about 1 km north or south of the track in
+  the middle of a terrain crop; track positions are not affected (see 0.4.7).
+
+.. _v0.5.0:
+
+0.5.0 (2026-12-02)
+------------------
+
+- **A new minor version.** 0.5.0 marks the features added since 0.4.4, summarized in `What's new in 0.5`_. Its
+  code is that of 0.4.9.
+
 .. _v0.4.9:
 
 0.4.9 (2026-12-02)
