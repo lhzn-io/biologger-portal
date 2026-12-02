@@ -8,6 +8,7 @@ import { useMe } from "./lib/queries";
 import DeploymentPage from "./routes/DeploymentPage";
 import Deployments from "./routes/Deployments";
 import Matrix from "./routes/Matrix";
+import Moments from "./routes/Moments";
 import Overview from "./routes/Overview";
 import NotFound from "./routes/NotFound";
 import Placeholder from "./routes/Placeholder";
@@ -24,6 +25,7 @@ const NAV = [
   { to: "/", label: "Overview" },
   { to: "/deployments", label: "Deployments" },
   { to: "/matrix", label: "Files" },
+  { to: "/moments", label: "Moments", publishedOnly: true },
   { to: "/register", label: "Register", hub: true, editor: true },
   { to: "/runs", label: "Runs", hub: true, editor: true },
   { to: "/visitors", label: "Visitors", hub: true, editor: true },
@@ -39,7 +41,7 @@ export default function App() {
       <header className="flex items-center gap-6 border-b border-line bg-panel px-4 py-3">
         <span className="font-semibold">WHOI-MPG Biologger Portal</span>
         <nav className="flex gap-4 text-sm">
-          {NAV.filter((n) => !(published && n.hub) && !(n.editor && !editor)).map((n) => (
+          {NAV.filter((n) => !(published && n.hub) && !(n.editor && !editor) && !(n.publishedOnly && !published)).map((n) => (
             <NavLink
               key={n.to}
               to={n.to}
@@ -49,7 +51,7 @@ export default function App() {
               {n.label}
             </NavLink>
           ))}
-          <a href="/docs/sim/" className="text-muted hover:text-ink" title="biologger-sim documentation: tracks, currents and the pipeline">
+          <a href="https://biologger-sim.docs.lhzn.io/" className="text-muted hover:text-ink" title="biologger-sim documentation: tracks, currents and the pipeline">
             Sim docs
           </a>
           <a href="/docs/guide/" className="text-muted hover:text-ink" title="The portal's user guide">
@@ -85,6 +87,12 @@ export default function App() {
           />
           <Route path="/matrix" element={<Matrix />} />
           <Route
+            path="/moments"
+            element={
+              published ? <Moments /> : <Placeholder title="Moments" note="Saved moments are kept by the published viewer, not the hub." />
+            }
+          />
+          <Route
             path="/register"
             element={
               published ? (
@@ -110,7 +118,7 @@ export default function App() {
       {published && (
         <footer className="border-t border-line px-4 py-2 text-xs text-muted">
           Page views and a few actions (play, copy) are recorded with your sign-in email for the portal maintainers and
-          deleted after 180 days.
+          deleted after 180 days. Saved moments stay until you delete them.
         </footer>
       )}
     </div>

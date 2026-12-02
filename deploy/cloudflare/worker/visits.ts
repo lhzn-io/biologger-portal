@@ -24,6 +24,9 @@ export const ACTIONS = [
   "collect_copy_prompt",
   "collect_download",
   "collect_mail",
+  "moment_save",
+  "moment_share",
+  "moment_email",
 ] as const;
 export type VisitAction = (typeof ACTIONS)[number];
 

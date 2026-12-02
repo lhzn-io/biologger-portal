@@ -6,6 +6,8 @@ import { OceanModelsLink } from "../components/OceanModelsLink";
 import { Button, ErrorNote, Loading, Panel } from "../components/ui";
 import CollectPanel from "../collect/CollectPanel";
 import { mapText, readoutText } from "../collect/texts";
+import MomentForm from "../components/MomentForm";
+import { defaultTitle, momentsAvailable, momentTime, useMoments } from "../lib/moments";
 import { useDeployment, useTracks } from "../lib/queries";
 import { resolveRun } from "../lib/runLinks";
 import { isNotFound } from "../lib/api";
@@ -102,6 +104,15 @@ export default function TrackPage() {
     setPhys(f);
   }, []);
   const view = useRef<SceneView | null>(null);
+  // Saved moments (published viewer only): the form under the readout, and this deployment's moments on the
+  // studio timeline, the visitor's own and those shared with them.
+  const [momentOpen, setMomentOpen] = useState(false);
+  const mine = useMoments("mine", depId);
+  const sharedWithMe = useMoments("shared", depId);
+  const momentMarks = useMemo(
+    () => [...(mine.data ?? []), ...(sharedWithMe.data ?? [])].map((m) => ({ id: m.id, t: m.t, title: m.title, own: (mine.data ?? []).includes(m) })),
+    [mine.data, sharedWithMe.data],
+  );
   // Studio: the 3D view fills the browser window. Full screen: the browser's own full screen, of the 3D view alone.
   const [studio, setStudio] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
@@ -374,6 +385,11 @@ export default function TrackPage() {
         </dl>
         <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
           {playbar}
+          {momentsAvailable() && (
+            <Button kind="plain" onClick={() => setMomentOpen(!momentOpen)}>
+              Save moment
+            </Button>
+          )}
           <OceanModelsLink timeS={timeOf(tr, r.index)} lat={r.lat} lon={r.lon} depthM={r.depth_m} />
           {dem.isLoading && <span className="text-xs text-muted">Loading terrain (up to a minute the first time)...</span>}
           {dem.error && <span className="text-xs text-bad">No terrain: {dem.error.message}</span>}
@@ -383,6 +399,21 @@ export default function TrackPage() {
             </span>
           )}
         </div>
+        {momentOpen && (
+          <div className="mt-3">
+            <MomentForm
+              key={`${depId}:${runId}`}
+              suggestedTitle={defaultTitle(depId, timeOf(tr, cursor), r.depth_m)}
+              at={`${momentTime(timeOf(tr, cursor))} UTC${Number.isFinite(r.depth_m) ? `, ${Math.round(r.depth_m)} m` : ""}`}
+              draft={() => {
+                view.current?.writeLink(); // the address bar gets the camera and cursor as they are now
+                return { deployment_id: depId, run_id: runId, t: timeOf(tr, cursor), path: location.pathname + location.search };
+              }}
+              details={() => readoutText(tr, dem.data ?? null, cursor)}
+              onDone={() => setMomentOpen(false)}
+            />
+          </div>
+        )}
       </CollectPanel>
 
       <CollectPanel id={`${key}:scene`} title={`3D view, ${depId}`} text={() => mapText(tr, dem.data ?? null, exag, scale, species, byOdba ? activity : null, byCurrent ? flow : null)}>
@@ -480,7 +511,7 @@ export default function TrackPage() {
           )}
           <Credits donors={[tr.current?.model]} />
           {(studio || fullscreen) && (
-            <StudioStrip track={tr} dem={dem.data ?? null} cursor={pos} onCursor={onCursor} right={inspector ? insetBox(inspector).width + INSET.right + 8 : 8} />
+            <StudioStrip track={tr} dem={dem.data ?? null} cursor={pos} onCursor={onCursor} moments={momentMarks} right={inspector ? insetBox(inspector).width + INSET.right + 8 : 8} />
           )}
           {(studio || fullscreen) && (
             <div className="absolute bottom-2 left-2 flex flex-wrap items-center gap-3 rounded border border-line bg-panel/90 px-2 py-1 text-sm">
@@ -513,13 +544,15 @@ function MethodsPanel({ id, depId, runId, commit, methods }: { id: string; depId
         {methods.cautions.length > 0 && (
           <ul className="list-disc space-y-1 rounded border border-warn/40 bg-warn/5 py-2 pl-6 pr-3 text-warn" role="note" aria-label="Cautions">
             {methods.cautions.map((c) => (
-              <li key={c}>{c}</li>
+              <li key={c.text}>
+                {c.text} <GuideLink to={c.guide} />
+              </li>
             ))}
           </ul>
         )}
         <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1">
           {methods.steps.map((s) => (
-            <MethodRow key={s.label} label={s.label} text={s.text} />
+            <MethodRow key={s.label} label={s.label} text={s.text} guide={s.guide} />
           ))}
         </dl>
         {methods.sheet.length > 0 && (
@@ -540,11 +573,19 @@ function MethodsPanel({ id, depId, runId, commit, methods }: { id: string; depId
   );
 }
 
-function MethodRow({ label, text }: { label: string; text: string }) {
+function MethodRow({ label, text, guide }: { label: string; text: string; guide?: string }) {
   return (
     <>
       <dt className="text-muted">{label}</dt>
-      <dd>{text}</dd>
+      <dd>
+        {text}
+        {guide && (
+          <>
+            {" "}
+            <GuideLink to={guide} />
+          </>
+        )}
+      </dd>
     </>
   );
 }

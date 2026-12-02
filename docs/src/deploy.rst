@@ -12,7 +12,9 @@ The portal runs in two parts on garnet, the fleet host that holds the canonical 
 - **The published viewer** is a static snapshot of the reviewed tracks and of the runs shared beside
   them. It is a separate Cloudflare Worker, not the hub. Cloudflare serves it as Workers static
   assets at ``https://whoi-mpg.lhzn.io``, behind Cloudflare Access (one-time PIN login, lab
-  allow-list). Worker code runs only for ``/api/*``, which holds the visit log. The
+  allow-list). Worker code runs for ``/api/*``, which holds the visit log and saved moments, and for
+  ``/assets/*``, where a file the upload does not hold gets an uncached 404 rather than the app's start
+  page (which the one-year cache header on ``/assets/*`` would otherwise pin in a browser). The
   viewer writes the visit log, and the hub reads it with a service token that is allowed only on
   ``/api/admin/*``.
 

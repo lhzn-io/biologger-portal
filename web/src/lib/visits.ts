@@ -24,7 +24,10 @@ export type VisitAction =
   | "collect_copy_image"
   | "collect_copy_prompt"
   | "collect_download"
-  | "collect_mail";
+  | "collect_mail"
+  | "moment_save"
+  | "moment_share"
+  | "moment_email";
 
 export type VisitDetail = Record<string, string | number | boolean>;
 

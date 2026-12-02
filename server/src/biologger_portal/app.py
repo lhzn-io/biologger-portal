@@ -83,12 +83,22 @@ def _mount_models(app: FastAPI, packed: Path | None) -> None:
         return FileResponse(candidate, headers={"Cache-Control": "no-cache"})
 
 
+# biologger-sim's documentation, built by Cloudflare Pages from its repository on every push to main and behind
+# the same Cloudflare Access sign-in. Links to the copy the hub used to serve at /docs/sim/ are sent there.
+SIM_DOCS = "https://biologger-sim.docs.lhzn.io/"
+
+
 def _mount_docs(app: FastAPI, docs: Path | None) -> None:
-    """Serve the built documentation at /docs (biologger-sim's at /docs/sim/, this user guide at /docs/guide/).
+    """Serve the built user guide at /docs/guide/, and send /docs/sim/ links to biologger-sim's own site.
 
     The HTML is built outside the image and mounted read-only. Through the tunnel it sits behind Cloudflare Access
     like the rest of the hub; it is never part of the published snapshot.
     """
+
+    @app.get("/docs/sim", include_in_schema=False)
+    @app.get("/docs/sim/{path:path}", include_in_schema=False)
+    def sim_docs(path: str = "") -> RedirectResponse:
+        return RedirectResponse(SIM_DOCS + path, status_code=301)
 
     @app.get("/docs", include_in_schema=False, response_model=None)
     @app.get("/docs/{path:path}", include_in_schema=False, response_model=None)
