@@ -124,10 +124,13 @@ sheet (:src:`web/src/viewer/methods.ts`):
   position at the first sample);
 - the end position was fixed more than 30 minutes before or after the record ends (``time_location_utc``
   on the sheet), so drift in between is folded into the pinned track;
+- the metadata sheet's notes say the package moved on the animal, and the run fits one attachment
+  angle to the whole record (no per-mount ``orientation`` step);
 - any note written into the run at export (``provenance.notes``).
 
-The section does not judge the sheet's notes: a note such as "the package moved twice" bears on the
-heading step above and is shown beside it. Each caution and each step links to the part of this guide
+The section shows the sheet's notes as entered. It acts on one kind: a note that the package moved
+(it looks for "package" or "tag" followed by "moved", "moving", "slipped" or "shifted"), on a run
+that fits one attachment angle to the whole record, raises the package-move caution above. Each caution and each step links to the part of this guide
 that explains its method, below. The Collect tray copies the section as text.
 
 Heading and package moves
@@ -138,7 +141,9 @@ tag's axes into the animal's, biologger-sim fits the package's position on the a
 the attachment pitch and roll, and the tag's yaw on the animal. Runs without an ``orientation`` step
 use one position for the whole record, so when the package moved on the animal, the headings after
 the move are off by the change and dead reckoning runs in the wrong direction.
-Runs with an ``orientation`` step split the record at each move and fit each mount separately; the
+Pinning cannot repair that: it turns and scales the whole track at once, so a heading error that
+starts partway through stays in the shape between the fixes, and a large pinning turn on such a run
+comes partly from the move. Runs with an ``orientation`` step split the record at each move and fit each mount separately; the
 methods section lists the mounts with their start times and angles. A move found in the record but
 not listed in the metadata sheet, or the reverse, is worth checking against the tag's raw
 accelerometer.

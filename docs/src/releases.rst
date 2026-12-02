@@ -25,6 +25,11 @@ each release is tagged in the repository
   of it may come from the late start. On WHOI.002_20260626 the record starts 57 h after release; at 1 m/s
   the animal could have gone up to 206 km in that time. The guide's "Release and end-fix timing" says the
   same.
+- **Package moves the run does not handle.** When the metadata sheet's notes say the package moved on
+  the animal and the run fits one attachment angle to the whole record, a caution now says so first:
+  the headings after each move are off by the change, and pinning's single turn and scale cannot undo
+  an error that starts partway through. WHOI.001_20260728's pinned track (two moves noted; turned 164
+  degrees, scaled by 0.60) shows it; a run split at the moves is not yet exported.
 
 .. _v0.4.7:
 

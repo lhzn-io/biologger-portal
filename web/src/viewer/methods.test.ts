@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeMethods, gap, GUIDE, methodsText, sheetUtc } from "./methods";
+import { describeMethods, gap, GUIDE, methodsText, PACKAGE_MOVE_NOTE, sheetUtc } from "./methods";
 import { parseTrack, type PipelineStep, type TrackManifest } from "./track";
 
 const NAMES = ["t", "north_m", "east_m", "depth_m", "heading_deg", "pitch_deg", "roll_deg", "vedba"];
@@ -74,7 +74,7 @@ describe("methods section", () => {
       { label: "Package", text: "dorsal muscle, intramuscular darts, forward-facing" },
       { label: "Notes", text: "remaining axy data captures 2 instances of the package moving" },
     ]);
-    expect(methodsText("D", "R", x)).toContain("Cautions:\n- Pinning had to turn");
+    expect(methodsText("D", "R", x)).toContain("Cautions:\n- The metadata sheet notes that the package moved");
   });
 
   it("flags a late start and an ODBA-scaled speed (WHOI.002_20260626)", () => {
@@ -148,4 +148,44 @@ describe("methods section", () => {
     expect(heading).toContain("from the start: tag turned 180.0° on the animal, attachment pitch -9.7°, roll 7.9°");
     expect(heading).toContain("from 2026-07-03 09:59 UTC: tag turned 54.0° on the animal, attachment pitch 15.8°, roll -133.4°");
   });
+
+  it("cautions when the sheet says the package moved but the run fits one angle (WHOI.001_20260728)", () => {
+    const notes = "one axy failed, remaining axy data captures 2 instances of the package moving so needs segmentation";
+    const pinned = () =>
+      track({
+        track_model_used: "fix_pinned",
+        pipeline: [
+          step("dead_reckoning", "constant", { constant_speed_m_s: 1 }),
+          step("placement", "fix_pinned", { scale: 0.5993, rotation_deg: -163.52 }),
+        ],
+      });
+    const x = describeMethods(pinned(), { notes });
+    expect(x.cautions[0]!.guide).toBe(GUIDE.heading);
+    expect(x.cautions[0]!.text).toMatch(/^The metadata sheet notes that the package moved on the animal/);
+    expect(x.cautions[0]!.text).toContain("one turn (164°) and one scale (0.60)");
+    expect(x.cautions[1]!.text).toContain("Part of the turn may come from the package moves");
+    expect(describeMethods(pinned(), { notes: "est weight 125 lbs" }).cautions.some((c) => c.guide === GUIDE.heading)).toBe(false);
+    expect(PACKAGE_MOVE_NOTE.test("the package moved twice")).toBe(true);
+    expect(PACKAGE_MOVE_NOTE.test("tag slipped back on day 3")).toBe(true);
+    expect(PACKAGE_MOVE_NOTE.test("long recovery boatside")).toBe(false);
+  });
+
+  it("does not raise the package-move caution when the run is fitted per mount", () => {
+    const x = describeMethods(
+      track({
+        pipeline: [
+          step("orientation", "per_mount", {
+            mounts: [
+              { start_utc: null, mount_yaw_deg: 180, attachment_pitch_deg: -9.7, attachment_roll_deg: 7.9 },
+              { start_utc: "2026-07-03T09:59:00+00:00", mount_yaw_deg: 54, attachment_pitch_deg: 15.8, attachment_roll_deg: -133.4 },
+            ],
+          }),
+          step("dead_reckoning", "constant", { constant_speed_m_s: 1 }),
+        ],
+      }),
+      { notes: "the package moved twice" },
+    );
+    expect(x.cautions.some((c) => c.guide === GUIDE.heading)).toBe(false);
+  });
 });
+

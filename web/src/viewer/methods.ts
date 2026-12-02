@@ -85,6 +85,9 @@ interface Mount {
   roll: number | null;
 }
 
+/** A metadata-sheet note saying the package moved on the animal ("captures 2 instances of the package moving"). */
+export const PACKAGE_MOVE_NOTE = /\b(package|tag)\b[^.;]*?\b(mov(ed|es|ing)|slip(ped|ping|s)?|shift(ed|ing|s)?)\b/i;
+
 /** The package's mounts on the animal from biologger-sim's orientation step (method per_mount), or null. */
 function mountsOf(pipeline: PipelineStep[] | undefined): Mount[] | null {
   const o = lastStep(pipeline, "orientation");
@@ -153,6 +156,9 @@ export function describeMethods(track: Track, fields: Record<string, string> = {
   }
 
   steps.push({ label: "Heading", text: headingText(track), guide: GUIDE.heading });
+  // The sheet says the package moved, but the run fits one attachment angle to the whole record.
+  const movedUnsplit =
+    track.headingSource === "tag" && (mountsOf(m.pipeline)?.length ?? 0) < 2 && PACKAGE_MOVE_NOTE.test(fields.notes ?? "");
 
   const placement = m.track_model_used;
   const dr = lastStep(m.pipeline, "dead_reckoning");
@@ -228,6 +234,7 @@ export function describeMethods(track: Track, fields: Record<string, string> = {
           `Pinning had to turn the track ${Math.abs(rot).toFixed(0)}°: the dead-reckoned headings point well away from ` +
           `where the animal went. The track keeps the dead-reckoned shape between the fixes, so positions between ` +
           `them are unreliable.` +
+          (movedUnsplit ? ` Part of the turn may come from the package moves the metadata sheet notes (above).` : "") +
           (lateStart != null ? ` Part of the turn may instead come from the record's late start (below).` : ""),
         guide: GUIDE.pinning,
       });
@@ -250,6 +257,23 @@ export function describeMethods(track: Track, fields: Record<string, string> = {
     steps.push({ label: "Placement", text: placement });
   }
 
+  if (movedUnsplit && placement !== "fix_interpolation") {
+    const rot = num(place?.params.rotation_deg) ?? num(m.heading_correction_deg);
+    const scale = num(place?.params.scale);
+    let text =
+      "The metadata sheet notes that the package moved on the animal, but this run fits one attachment angle to the " +
+      "whole record; it is not split at the moves (no per-mount orientation step). After each move the headings are " +
+      "off by the change, so the dead reckoning heads in a wrong direction from then on.";
+    if (placement === "fix_pinned") {
+      text +=
+        ` Pinning corrects the whole track with one turn${rot != null ? ` (${Math.abs(rot).toFixed(0)}°)` : ""} and one ` +
+        `scale${scale != null ? ` (${scale.toFixed(2)})` : ""}, which cannot undo a heading error that starts partway ` +
+        `through: positions between the fixes are unreliable even though both ends are right.`;
+    } else if (placement === "dead_reckoning") {
+      text += ` Its miss at the end fix${miss != null ? `, ${km(miss)},` : ""} includes that error.`;
+    }
+    cautions.unshift({ text, guide: GUIDE.heading });
+  }
   if (lateStart != null) {
     const reach = speedMS != null ? ` (at the assumed ${speedMS} m/s it could have gone up to ${km(speedMS * lateStart)})` : "";
     const head =
