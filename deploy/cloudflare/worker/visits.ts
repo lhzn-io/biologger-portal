@@ -29,6 +29,7 @@ export const ACTIONS = [
   "moment_email",
   "thermoclines",
   "temperature_mid",
+  "chart_link",
 ] as const;
 export type VisitAction = (typeof ACTIONS)[number];
 

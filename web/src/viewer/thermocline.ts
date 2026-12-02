@@ -6,6 +6,10 @@
  */
 import { timeOf, type Track } from "./track";
 
+/** Line colors in the 2D charts and the timeline: upper layer cyan, lower fuchsia (apart from the gray seafloor,
+ * the amber animal and the violet roll). The 3D disks stay neutral gray so they never read as a track color. */
+export const THERMO_COLORS = ["#22d3ee", "#e879f9"] as const;
+
 /** A transit starts at the last sample this shallow (m)... */
 export const SHALLOW_M = 15;
 /** ...and ends at the first sample this deep (m), or the reverse for an ascent. */

@@ -29,7 +29,8 @@ export type VisitAction =
   | "moment_share"
   | "moment_email"
   | "thermoclines"
-  | "temperature_mid";
+  | "temperature_mid"
+  | "chart_link";
 
 export type VisitDetail = Record<string, string | number | boolean>;
 

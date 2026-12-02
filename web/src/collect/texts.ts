@@ -180,12 +180,13 @@ export function chartText(series: ChartSeries, track: Track, cursor: number): st
   const body = series.lines
     .filter((l) => l.label) // unlabeled lines are drawing aids
     .map((l) => {
-      const s = stats(l.ys);
+      const ys = series.unroot ? l.ys.map(series.unroot) : l.ys;
+      const s = stats(ys);
       const sign = series.id === "depth" ? -1 : 1; // the depth chart draws depth as a negative height
       const v = (x: number) => fmt(sign * x, 2);
       const lo = sign < 0 ? s.max : s.min;
       const hi = sign < 0 ? s.min : s.max;
-      return `- ${l.label}: min ${v(lo)}, max ${v(hi)}, mean ${v(s.mean)}, at cursor ${v(l.ys[at]!)}`;
+      return `- ${l.label}: min ${v(lo)}, max ${v(hi)}, mean ${v(s.mean)}, at cursor ${v(ys[at]!)}`;
     })
     .join("\n");
   return series.notes?.length ? `${head}\n${body}\n${lines(series.notes)}` : `${head}\n${body}`;

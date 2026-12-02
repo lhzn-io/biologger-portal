@@ -75,6 +75,10 @@ export default function TrackPage() {
   // Thermocline disks in the 3D view (off unless chosen), and the temperature scale's middle (null: halfway).
   const [thermo, setThermo] = useState(initial.thermo ?? false);
   const [tempMid, setTempMid] = useState<number | null>(initial.tmid ?? null);
+  // The charts' time window (Unix seconds), or null for the whole track.
+  const [win, setWin] = useState<[number, number] | null>(initial.win ?? null);
+  // The pass whose profile is open on the temperature section (its start, Unix seconds), or null.
+  const [pass, setPass] = useState<number | null>(initial.pass ?? null);
   const [basis, setBasis] = useState<DepthScale["basis"]>(initial.basis ?? "species");
   // The physics inspector inset: hidden unless the viewer or a shared link opens it.
   const [phys, setPhys] = useState<InspectorFrame | null>(initial.phys && initial.phys !== "off" ? initial.phys : null);
@@ -138,13 +142,19 @@ export default function TrackPage() {
   // The URL follows the view: the camera is written as it settles, the rest here once changes pause (playback
   // writes when it stops), so the address bar can be copied to share this moment and view.
   const linkWrite = useRef<((p: URLSearchParams) => void) | null>(null);
+  // A link to one chart as it is shown: the address bar brought up to date (camera, cursor, window, open pass), then
+  // the chart's anchor, which the page scrolls to when the link opens.
+  const linkTo = useCallback((anchor: string) => {
+    view.current?.writeLink();
+    return `${location.origin}${location.pathname}${location.search}#${anchor}`;
+  }, []);
   useEffect(() => {
     if (!tr) return;
-    const state = { time: timeOf(tr, cursor), exaggeration: exag, basis, follow, play: playCam, pick, color: trackColor, speed, phys: phys ?? ("off" as const), arrows: arrowsSet, hover: hoverSet, tilt: tiltSet, thermo, tmid: tempMid };
+    const state = { time: timeOf(tr, cursor), exaggeration: exag, basis, follow, play: playCam, pick, color: trackColor, speed, phys: phys ?? ("off" as const), arrows: arrowsSet, hover: hoverSet, tilt: tiltSet, thermo, tmid: tempMid, win, pass };
     linkWrite.current = (p) => writePageLink(p, state);
     const id = setTimeout(() => view.current?.writeLink(), 400);
     return () => clearTimeout(id);
-  }, [tr, cursor, exag, basis, follow, playCam, pick, trackColor, speed, phys, arrowsSet, hoverSet, tiltSet, thermo, tempMid]);
+  }, [tr, cursor, exag, basis, follow, playCam, pick, trackColor, speed, phys, arrowsSet, hoverSet, tiltSet, thermo, tempMid, win, pass]);
   // While the track plays, Chase and Orbit hold the view on the animal: Chase from behind, turning with it, Orbit
   // at the angle the viewer sets with the mouse. Pausing leaves the camera where it is, back under the viewer's own
   // Follow setting.
@@ -548,7 +558,7 @@ export default function TrackPage() {
       </CollectPanel>
 
       <Panel title="Along the track">
-        <Charts track={tr} dem={dem.data ?? null} cursor={cursor} onCursor={onCursor} onPick={onPick} collectKey={key} />
+        <Charts track={tr} dem={dem.data ?? null} cursor={cursor} onCursor={onCursor} onPick={onPick} collectKey={key} win={win} onWin={setWin} pass={pass} onPass={setPass} linkTo={linkTo} />
       </Panel>
 
       <div id="how-made" className="scroll-mt-4">

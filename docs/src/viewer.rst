@@ -204,6 +204,34 @@ button on a chart gives a one-line reading; the details are below. Each chart is
 nautical twilight (lighter) and night (darker) at the animal's position, as on the studio timeline
 (see `Twilight and night shading`_).
 
+Time window
+~~~~~~~~~~~
+
+The charts and the temperature section show one time window, the whole track unless you choose a
+shorter one. Each chart draws 1,500 points over its window, so a narrower window draws finer: about
+one point every 8 minutes over a 9-day track, every 15 seconds over 6 hours, and every sample (1 Hz)
+under about 25 minutes. Nothing more is downloaded.
+
+- **The bar** under the time track shows the animal's depth over the whole track and the window as a
+  box. Drag across the bar to choose a window; drag the box to move it and its edges to resize it.
+  A click outside the box moves it there. The charts redraw when the drag ends.
+- **1 h, 6 h, 1 day** set a window of that length around the cursor; **Fit** shows the whole track.
+- **Ctrl and the mouse wheel** over a chart (or a trackpad pinch) zoom around the pointer; a plain
+  wheel still scrolls the page. A double-click on a chart shows the whole track again.
+- When the cursor leaves the window (playback, the time track, a pass jump), the window moves with
+  it and keeps its length.
+- The window is in the page's link (``w=``), so a shared link opens on the same stretch.
+- On the time track, the arrow keys step one sample; Shift with an arrow jumps to the previous or
+  next pass through the water (see `Thermoclines`_).
+- **taller**, beside a chart's title, makes that chart twice as tall; the browser remembers it.
+- **The chain button** at the top right of every chart copies a link to the page as you see it (the cursor,
+  the time window, the 3D camera and, on the temperature section, the open pass's profile) that
+  opens scrolled to that chart. To share one ascent, open its profile on the temperature section,
+  then press the section's chain button. The open pass is in the link as ``pass=`` (its start, UTC).
+
+The charts label their time axis at midnight only, so a window inside one day has no time labels;
+the bar's label gives the window, and hovering over a chart gives the time at the pointer.
+
 Roll angle
 ~~~~~~~~~~
 
@@ -378,17 +406,22 @@ back, records temperature at every depth it passes, like a CTD cast.
 **Where it appears.**
 
 - The *upper thermocline* and *lower thermocline* series on the studio timeline: dashed lines on
-  the depth scale.
-- Dashed lines on the *Depth* chart, and the readout's *Thermoclines (from the tag)*.
-- The *Temperature profile* chart, under *Water temperature*: the pass nearest the cursor (within 6
-  hours), its layers shaded from top to bottom, and the animal's depth at the cursor.
-- The *Temperature section* chart, under it: the whole deployment at once. Each pass is a column
+  the depth scale, cyan for the upper layer and fuchsia for the lower. The same two colors mark the
+  layers on every chart below.
+- Dashed lines on the *Depth* chart, and the readout's *Thermoclines (from the tag)*. The depth chart
+  has a square-root depth axis (rules at 0, 25, 100, 250, 500 m and on down to the seafloor), so the
+  upper 100 m takes about a fifth of the height over a 3,000 m seafloor and the layer's pass-to-pass
+  changes show; on a linear axis they were under a pixel.
+- The *Temperature section* chart, under *Water temperature*: the whole deployment at once. Each pass is a column
   colored by the temperatures it measured, on the track's temperature scale, over only the depths
   it sampled, so the time between passes stays empty. Circles mark each pass's upper thermocline
   and squares its lower one, with a bar for the layer from top to bottom; hollow, fainter circles
   are partial passes. Dashed lines join full passes as the layer lines do. The animal's depth is a
   gray line and night is shaded. Depth is on a square-root scale, so the upper 50 m has room. A click
-  moves the cursor. On WHOI.001_20260728 it shows the upper layer between 13 and 33 m over 8.7 days,
+  on a column moves the cursor to that pass and opens its *temperature profile* over the chart:
+  temperature against depth as the tag measured it, the layers shaded from top to bottom, the
+  animal's depth at the cursor and, for a descent, the sensor lag. Esc or a click elsewhere closes
+  it. A click between passes only moves the cursor. On WHOI.001_20260728 it shows the upper layer between 13 and 33 m over 8.7 days,
   the surface water warming from about 23 to 25 degrees, and the animal at 10 to 25 m each night.
 - *Thermoclines* in Controls: a translucent gray disk 1 km across, centered under the animal, at each
   layer's depth for the cursor time. The disk is local to the animal; it does not claim the layer
@@ -409,11 +442,11 @@ on two of three passes, a second at 139 or 229 m.
 
 - A moving animal samples different water on the way down and the way up, so a pass mixes change
   with depth and change across a front. Two passes hours apart can differ because the water did.
-- Sensor lag moves a layer slightly deeper on a descent and shallower on an ascent. The profile chart
-  gives the offset for a descent and the ascent within 3 hours of it (a few meters on these tags);
+- Sensor lag moves a layer slightly deeper on a descent and shallower on an ascent. A descent's profile
+  gives the offset for that descent and the ascent within 3 hours of it (a few meters on these tags);
   the layers are not corrected for it.
 - The steepest point of a broad layer is not well defined: the layer's top and bottom, shaded on the
-  profile chart, describe it better than the line.
+  pass's profile, describe it better than the line.
 - Upper and lower are by depth within each pass. Where a pass shows one layer, it is the upper one,
   whatever its depth.
 

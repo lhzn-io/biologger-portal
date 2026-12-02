@@ -30,6 +30,10 @@ export interface PageLink {
   thermo?: boolean;
   /** The temperature scale's middle (degC), or null for halfway between its ends. */
   tmid?: number | null;
+  /** The charts' time window, Unix seconds (start, end), or null for the whole track. */
+  win?: [number, number] | null;
+  /** The pass whose temperature profile is open on the section chart, by its start (Unix seconds), or null. */
+  pass?: number | null;
 }
 
 /** The 3D view's track colors: the animal's depth, its ODBA (body acceleration, an activity measure), or the speed
@@ -87,6 +91,10 @@ export function readPageLink(search: string): PageLink {
   if (p.get("thermo") === "1") out.thermo = true;
   const tmid = Number(p.get("tmid"));
   if (p.has("tmid") && Number.isFinite(tmid) && tmid > -5 && tmid < 40) out.tmid = tmid;
+  const w = (p.get("w") ?? "").split(",").map((v) => Date.parse(v) / 1000);
+  if (w.length === 2 && w.every(Number.isFinite) && w[1]! > w[0]!) out.win = [w[0]!, w[1]!];
+  const pass = Date.parse(p.get("pass") ?? "") / 1000;
+  if (Number.isFinite(pass)) out.pass = pass;
   return out;
 }
 
@@ -118,4 +126,9 @@ export function writePageLink(params: URLSearchParams, s: Required<PageLink>): v
   else params.delete("thermo");
   if (s.tmid != null) params.set("tmid", String(s.tmid));
   else params.delete("tmid");
+  const iso = (t: number) => new Date(Math.round(t) * 1000).toISOString().replace(".000Z", "Z");
+  if (s.win) params.set("w", `${iso(s.win[0])},${iso(s.win[1])}`);
+  else params.delete("w");
+  if (s.pass != null) params.set("pass", iso(s.pass));
+  else params.delete("pass");
 }
