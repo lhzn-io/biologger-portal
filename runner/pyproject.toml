@@ -10,8 +10,8 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# The simulator, installed beside the runner (garnet). A runner that uses a checkout's own
-# environment (coriolis) points PORTAL_RUNNER_SIM at that environment's biologger-sim instead.
+# The simulator, installed beside the runner. A runner that uses a checkout's own environment
+# points PORTAL_RUNNER_SIM at that environment's biologger-sim instead.
 #
 # pandas 3 reads almost none of an MK10 export's rows in biologger-sim's CSV-to-Feather step (the
 # python engine skips the rows with a trailing event column), so the simulator runs on pandas 2 here.

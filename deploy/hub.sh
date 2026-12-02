@@ -11,6 +11,9 @@
 #                                       ~/Projects/whoi-mpg/models/cgtrader)
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
+# Host settings for compose (DATASETS_DIR, TOPOBATHYKIT_HOST), outside the repository.
+ENV_FILE="$HOME/.config/biologger-portal/env"
+if [ -f "$ENV_FILE" ]; then set -a; . "$ENV_FILE"; set +a; fi
 SRC="${PORTAL_MODELS_DIR:-$HOME/Projects/whoi-mpg/models/cgtrader}"
 OUT="${PORTAL_HUB_MODELS:-$HOME/.cache/biologger-portal/hub-models}"
 export PORTAL_HUB_MODELS="$OUT"

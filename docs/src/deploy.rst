@@ -1,13 +1,13 @@
 Deployment
 ==========
 
-The portal runs in two parts on garnet, the fleet host that holds the canonical datasets folder:
+The portal runs in two parts on the host that holds the canonical datasets folder:
 
 - **The hub** is the full app, with the catalog, registration and validation. It runs as one
-  container. On the lab network and over the WireGuard VPN, it is reached at
-  ``http://garnet.internal:8797``, anonymous and read-only. Editors and agent scripts reach it at
+  container. On the private network it is reached at port 8797 of the host
+  (``http://<hub host>:8797``), anonymous and read-only. Editors and agent scripts reach it at
   ``https://whoi-mpg-hub.lhzn.io`` through a Cloudflare Tunnel, behind Cloudflare Access. The
-  tunnel connects outward from garnet, so garnet opens no inbound port to the internet, and Access
+  tunnel connects outward from the host, so the host opens no inbound port to the internet, and Access
   admits only the listed emails and service tokens.
 - **The published viewer** is a static snapshot of the reviewed tracks and of the runs shared beside
   them. It is a separate Cloudflare Worker, not the hub. Cloudflare serves it as Workers static
@@ -25,9 +25,8 @@ The hub
    (outside the repo, ``chmod 600``) and fill it in. It holds the Access service token that reads
    the visit log.
 2. Container (OrbStack): run ``deploy/hub.sh``, then check it with
-   ``curl -s http://garnet.internal:8797/api/health``. The container restarts with OrbStack. The
-   script first packs the licensed animal models (``~/Projects/whoi-mpg/models/cgtrader``, or
-   ``PORTAL_MODELS_DIR``) into ``~/.cache/biologger-portal/hub-models``, under a key made for the
+   ``curl -s http://127.0.0.1:8797/api/health``. The container restarts with OrbStack. The
+   script first packs the licensed animal models (``PORTAL_MODELS_DIR``) into ``~/.cache/biologger-portal/hub-models``, under a key made for the
    build, as the publish step does. The hub serves that folder at ``/models``. The script then runs
    ``docker compose build`` and ``up``. A plain
    ``docker compose -f deploy/compose.yaml up -d --build`` also works, but then the 3D view and the
@@ -41,15 +40,15 @@ The hub
 
 Editors sign in through the hub's tunnel hostname, behind Cloudflare Access. The signed
 ``Cf-Access-Jwt-Assertion`` header names the editor, and ``PORTAL_EDITORS`` lists who may edit.
-Reading the hub directly on the VPN (``garnet.internal:8797``) is anonymous and read-only, with no
+Reading the hub directly on the private network (port 8797) is anonymous and read-only, with no
 registration, uploads, simulation runs or visitor log. Simulation runners use their own tokens (see
 below). The hub refuses a token that fails verification.
 
 Tunnel and Access
 -----------------
 
-The ``cloudflared`` service in ``deploy/compose.yaml`` connects garnet to a Cloudflare Tunnel that
-is managed in the dashboard. The connection runs outward from garnet, so garnet opens no inbound
+The ``cloudflared`` service in ``deploy/compose.yaml`` connects the host to a Cloudflare Tunnel that
+is managed in the dashboard. The connection runs outward from the host, so it opens no inbound
 port. One-time setup, in Cloudflare Zero Trust:
 
 1. Networks > Tunnels > Create a tunnel (Cloudflared), named ``biologger-portal-hub``. Copy its token
@@ -64,7 +63,7 @@ port. One-time setup, in Cloudflare Zero Trust:
    ``deploy/hub.sh portal cloudflared``.
 
 To check the setup, run ``curl -m 15 -sI https://whoi-mpg-hub.lhzn.io`` without signing in. It answers
-with a redirect to the Access login. On the VPN, ``curl -m 15 http://garnet.internal:8797/api/me`` says
+with a redirect to the Access login. On the private network, ``curl -m 15 http://<hub host>:8797/api/me`` says
 ``anonymous``.
 
 Agent API
@@ -104,7 +103,7 @@ can take, runs ``biologger-sim export-track`` on the job's config, and sends the
 Before the bundle lands in ``<deployment>/tracks/<run_id>/``, the hub checks that the bundle came
 from the config that the hub stored.
 
-Runners reach the hub at ``garnet.internal:8797`` (or ``127.0.0.1:8797`` on garnet), never through the
+Runners reach the hub on the private network at port 8797 (``127.0.0.1:8797`` on the hub's host), never through the
 tunnel. Each runner has its own token, and the hub keeps only the token's SHA-256 hash.
 
 1. Token, on the runner's host (the value never leaves that host)::
@@ -116,13 +115,17 @@ tunnel. Each runner has its own token, and the hub keeps only the token's SHA-25
    hash is ``printf %s "$(cat ~/.config/biologger-portal/runner.token)" | shasum -a 256``.
 3. Settings: copy ``deploy/runner/runner.env.example`` to ``~/.config/biologger-portal/runner.env``.
 
-garnet runs the runner natively under launchd, with biologger-sim installed beside it at the commit pinned in
+The hub's host runs a runner natively under launchd, with biologger-sim installed beside it at the commit pinned in
 ``runner/pyproject.toml`` (an installed package, not a second checkout)::
 
-    cd runner && uv sync --extra sim --no-dev
-    .venv/bin/biologger-portal-runner --env-file ~/.config/biologger-portal/runner.env --once   # one job, by hand
-    cp ../deploy/launchd/io.lhzn.biologger-portal-runner.plist ~/Library/LaunchAgents/
+    (cd runner && uv sync --extra sim --no-dev)
+    runner/.venv/bin/biologger-portal-runner --env-file ~/.config/biologger-portal/runner.env --once   # one job, by hand
+    sed -e "s|__REPO__|$PWD|g" -e "s|__HOME__|$HOME|g" deploy/launchd/io.lhzn.biologger-portal-runner.plist \
+      > ~/Library/LaunchAgents/io.lhzn.biologger-portal-runner.plist
     launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/io.lhzn.biologger-portal-runner.plist
+
+The plists in ``deploy/launchd/`` hold ``__REPO__`` (this checkout) and ``__HOME__`` in place of
+absolute paths, which launchd needs; the ``sed`` above fills them in from the repository root.
 
 The runner logs to ``~/Library/Logs/biologger-portal-runner.log``. A runner that stops mid-job does not
 report the stop. The hub puts the job back in the queue after 3 minutes without heartbeats, and gives
@@ -155,7 +158,8 @@ it runs ``publish.sh``, but only when the snapshot's content or the checked-out 
 the last publish (``--force`` publishes regardless). ``deploy/launchd/io.lhzn.biologger-portal-daily.plist``
 runs the script at 04:15 each day and logs to ``~/Library/Logs/biologger-portal-daily.log``::
 
-    cp deploy/launchd/io.lhzn.biologger-portal-daily.plist ~/Library/LaunchAgents/
+    sed -e "s|__REPO__|$PWD|g" -e "s|__HOME__|$HOME|g" deploy/launchd/io.lhzn.biologger-portal-daily.plist \
+      > ~/Library/LaunchAgents/io.lhzn.biologger-portal-daily.plist
     launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/io.lhzn.biologger-portal-daily.plist
 
 Limits
