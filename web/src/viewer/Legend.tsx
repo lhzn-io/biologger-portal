@@ -103,6 +103,7 @@ export function Legend({
   arrows,
   arrowTilt = null,
   temperature,
+  temperatureMid = null,
   species,
 }: {
   depth?: DepthScale | null;
@@ -114,6 +115,8 @@ export function Legend({
   arrowTilt?: number | null;
   /** The track is colored by water temperature: its scale. */
   temperature?: TemperatureScale | null;
+  /** The temperature scale's chosen middle (degC); null for halfway. */
+  temperatureMid?: number | null;
   species?: string;
 }) {
   return (
@@ -132,10 +135,10 @@ export function Legend({
       {temperature && (
         <ColorBar
           label="Water temperature (°C)"
-          note={`mean per ${Math.round(temperature.stretch_s)} s (per sample up close), this track`}
+          note={`mean per ${Math.round(temperature.stretch_s)} s (per sample up close), this track${temperatureMid != null ? `; middle ${temperatureMid} °C` : ""}`}
           min={temperature.lo}
           max={temperature.hi}
-          color={(v) => temperatureColor(v, temperature.lo, temperature.hi)}
+          color={(v) => temperatureColor(v, temperature.lo, temperature.hi, temperatureMid)}
           ticks={temperature.ticks}
           open={false}
         />

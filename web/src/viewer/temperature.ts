@@ -58,10 +58,25 @@ const RAMP: [number, [number, number, number]][] = [
   [1, [0.8, 0.15, 0.15]],
 ];
 
-/** Color of a temperature (degrees C) on the scale [lo, hi]: navy at or below lo to red at or above hi. */
-export function temperatureColor(v: number, lo: number, hi: number): [number, number, number] {
+/**
+ * Where a temperature falls on the ramp, 0 to 1: linear from lo to hi, or, with a middle `mid` inside (lo, hi), lo to
+ * mid onto the cold half and mid to hi onto the warm half, so the ramp's middle (teal to yellow) sits at `mid`.
+ */
+export function temperatureFraction(v: number, lo: number, hi: number, mid?: number | null): number {
+  const f =
+    mid != null && mid > lo && mid < hi
+      ? v <= mid
+        ? 0.5 * ((v - lo) / (mid - lo))
+        : 0.5 + 0.5 * ((v - mid) / (hi - mid))
+      : (v - lo) / (hi - lo || 1);
+  return Math.min(1, Math.max(0, f));
+}
+
+/** Color of a temperature (degrees C) on the scale [lo, hi]: navy at or below lo to red at or above hi; with `mid`,
+ * the ramp's middle sits at that temperature (temperatureFraction). */
+export function temperatureColor(v: number, lo: number, hi: number, mid?: number | null): [number, number, number] {
   if (!Number.isFinite(v)) return [0.6, 0.6, 0.6];
-  const t = Math.min(1, Math.max(0, (v - lo) / (hi - lo || 1)));
+  const t = temperatureFraction(v, lo, hi, mid);
   let k = 0;
   while (k < RAMP.length - 2 && t > RAMP[k + 1]![0]) k++;
   const [t0, c0] = RAMP[k]!;

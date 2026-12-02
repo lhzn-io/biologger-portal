@@ -13,6 +13,17 @@ each release is tagged in the repository
 0.4.8 (2026-12-02)
 ------------------
 
+- **Thermoclines from the tag.** A track with water temperature now shows where temperature falls
+  fastest with depth, from the animal's own descents and ascents (each one a temperature profile, like a
+  CTD cast): dashed upper and lower thermocline lines on the studio timeline and the depth chart, a
+  readout line, a *Temperature profile* chart for the pass nearest the cursor, and, under Controls,
+  translucent disks 1 km across under the animal in the 3D view. On WHOI.001_20250827 the upper layer
+  is at 15 to 29 m and the lower at 229 to 289 m. Nothing is fit to a model; the guide's
+  `Thermoclines <viewer.html#thermoclines>`_ section gives the method, its thresholds and its limits.
+- **The temperature colors' middle.** With the track colored by water temperature, *Set the middle*
+  puts the color ramp's middle, where teal turns to yellow, at a chosen temperature, so the track splits
+  into cooler and warmer water at a glance; the legend names it and the link keeps it. With
+  thermoclines on, a dashed ring marks the depth where the water reaches that temperature.
 - **The 3D track no longer loses its end when zooming in.** Close to the animal, the 3D view draws the
   half hour around the cursor through every sample. When a track had first been drawn from farther out,
   the extra points pushed the end of the line past the count the view drew first, and the last part of

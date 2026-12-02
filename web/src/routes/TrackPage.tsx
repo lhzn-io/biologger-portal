@@ -30,6 +30,7 @@ import InspectorChrome from "../viewer/InspectorChrome";
 import { INSET, insetBox } from "../viewer/inspectorView";
 import StudioStrip from "../viewer/StudioStrip";
 import { temperatureScale } from "../viewer/temperature";
+import { layerDepths, thermoclines } from "../viewer/thermocline";
 import { indexAt, loadTrack, timeOf } from "../viewer/track";
 import { describeMethods, methodsText } from "../viewer/methods";
 
@@ -71,6 +72,9 @@ export default function TrackPage() {
   const [hoverSet, setHover] = useState<boolean | null>(initial.hover ?? null);
   // Arrows tilted by the vertical current; null is the default (on).
   const [tiltSet, setTilt] = useState<boolean | null>(initial.tilt ?? null);
+  // Thermocline disks in the 3D view (off unless chosen), and the temperature scale's middle (null: halfway).
+  const [thermo, setThermo] = useState(initial.thermo ?? false);
+  const [tempMid, setTempMid] = useState<number | null>(initial.tmid ?? null);
   const [basis, setBasis] = useState<DepthScale["basis"]>(initial.basis ?? "species");
   // The physics inspector inset: hidden unless the viewer or a shared link opens it.
   const [phys, setPhys] = useState<InspectorFrame | null>(initial.phys && initial.phys !== "off" ? initial.phys : null);
@@ -136,11 +140,11 @@ export default function TrackPage() {
   const linkWrite = useRef<((p: URLSearchParams) => void) | null>(null);
   useEffect(() => {
     if (!tr) return;
-    const state = { time: timeOf(tr, cursor), exaggeration: exag, basis, follow, play: playCam, pick, color: trackColor, speed, phys: phys ?? ("off" as const), arrows: arrowsSet, hover: hoverSet, tilt: tiltSet };
+    const state = { time: timeOf(tr, cursor), exaggeration: exag, basis, follow, play: playCam, pick, color: trackColor, speed, phys: phys ?? ("off" as const), arrows: arrowsSet, hover: hoverSet, tilt: tiltSet, thermo, tmid: tempMid };
     linkWrite.current = (p) => writePageLink(p, state);
     const id = setTimeout(() => view.current?.writeLink(), 400);
     return () => clearTimeout(id);
-  }, [tr, cursor, exag, basis, follow, playCam, pick, trackColor, speed, phys, arrowsSet, hoverSet, tiltSet]);
+  }, [tr, cursor, exag, basis, follow, playCam, pick, trackColor, speed, phys, arrowsSet, hoverSet, tiltSet, thermo, tempMid]);
   // While the track plays, Chase and Orbit hold the view on the animal: Chase from behind, turning with it, Orbit
   // at the angle the viewer sets with the mouse. Pausing leaves the camera where it is, back under the viewer's own
   // Follow setting.
@@ -179,6 +183,9 @@ export default function TrackPage() {
   const colorMax = byOdba ? activity.max : byCurrent ? flow.max : byTemp ? thermal.hi : scale.max;
   const colorMin = byTemp ? thermal.lo : 0;
   const arrows = flow != null && (arrowsSet ?? true);
+  const hasThermocline = useMemo(() => (tr ? thermoclines(tr).some((x) => x.layers.length > 0) : false), [tr]);
+  // The chosen middle applies inside the scale's ends; outside them the scale is linear.
+  const colorMid = byTemp && tempMid != null && tempMid > thermal.lo && tempMid < thermal.hi ? tempMid : null;
   useEffect(() => {
     if (!tr || !playing) return;
     let last = performance.now();
@@ -362,6 +369,12 @@ export default function TrackPage() {
           {/* One style throughout: whole meters and degrees, m/s to 0.01, m/s^2 to 0.1 (g to 0.01), as the inspector. */}
           <Item label="Depth" value={`${fmt(r.depth_m, 0)} m`} />
           {r.temperature_c != null && <Item label="Water temperature" value={`${fmt(r.temperature_c, 1)} °C`} />}
+          {hasThermocline && (
+            <Item
+              label="Thermoclines (from the tag)"
+              value={([0, 1] as const).map((k) => layerDepths(tr, k)[cursor]!).filter(Number.isFinite).map((d) => `${fmt(d, 0)} m`).join(", ") || "--"}
+            />
+          )}
           {r.moon && <Item label="Moon" value={moonText(r.moon)} />}
           <Item label="Seafloor (DEM)" value={r.seafloor_depth_m == null ? "--" : `${fmt(r.seafloor_depth_m, 0)} m`} />
           <Item label="Above seafloor" value={r.above_seafloor_m == null ? "--" : `${fmt(r.above_seafloor_m, 0)} m`} />
@@ -418,8 +431,8 @@ export default function TrackPage() {
 
       <CollectPanel id={`${key}:scene`} title={`3D view, ${depId}`} text={() => mapText(tr, dem.data ?? null, exag, scale, species, byOdba ? activity : null, byCurrent ? flow : null)}>
         <div ref={sceneBox} className={studio ? "fixed inset-0 z-[100] bg-[#0b1220]" : "relative h-[36rem] bg-[#0b1220]"}>
-          <Scene3D track={tr} dem={dem.data ?? null} cursor={pos} exaggeration={exag} colorBy={colorBy} colorMax={colorMax} colorMin={colorMin} follow={following} chase={chasing} species={species} viewRef={view} linkWrite={linkWrite} inspector={inspector} onSeek={onCursor} currentArrows={arrows} arrowTilt={tiltSet ?? true} hover={hoverSet ?? true} />
-          <Legend depth={colorBy === "depth" ? scale : null} activity={byOdba ? activity : null} current={byCurrent ? flow : null} temperature={byTemp ? thermal : null} arrows={arrows ? flow : null} arrowTilt={tr.current?.up && (tiltSet ?? true) ? exag : null} species={species} />
+          <Scene3D track={tr} dem={dem.data ?? null} cursor={pos} exaggeration={exag} colorBy={colorBy} colorMax={colorMax} colorMin={colorMin} follow={following} chase={chasing} species={species} viewRef={view} linkWrite={linkWrite} inspector={inspector} onSeek={onCursor} currentArrows={arrows} arrowTilt={tiltSet ?? true} hover={hoverSet ?? true} colorMid={colorMid} thermoclines={thermo && hasThermocline} isotherm={tempMid} />
+          <Legend depth={colorBy === "depth" ? scale : null} activity={byOdba ? activity : null} current={byCurrent ? flow : null} temperature={byTemp ? thermal : null} temperatureMid={colorMid} arrows={arrows ? flow : null} arrowTilt={tr.current?.up && (tiltSet ?? true) ? exag : null} species={species} />
           <SceneControls
             onFocus={() => view.current?.focusAnimal()}
             studio={studio}
@@ -475,6 +488,18 @@ export default function TrackPage() {
             onHover={(on) => {
               logVisit("action", "hover_readout", { on });
               setHover(on);
+            }}
+            thermo={thermo}
+            onThermo={(on) => {
+              logVisit("action", "thermoclines", { on });
+              setThermo(on);
+            }}
+            hasThermocline={hasThermocline}
+            tempRange={thermal ? [thermal.lo, thermal.hi] : null}
+            tempMid={tempMid}
+            onTempMid={(mid) => {
+              if ((mid == null) !== (tempMid == null)) logVisit("action", "temperature_mid", { on: mid != null });
+              setTempMid(mid);
             }}
             speciesScale={scales.ofSpecies}
             trackScale={scales.track}

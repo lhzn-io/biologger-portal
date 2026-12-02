@@ -14,6 +14,7 @@ import { elevationAt, type Dem } from "./dem";
 import { postureByDepth, quantile, UPRIGHT_DEG, wrap180, type SideStats } from "./posture";
 import { analyzeRoll, PITCH_LIMIT_DEG, STEP_AMBIGUOUS_DEG } from "./roll";
 import { LIGHT_SHADE, lightSpans, moonlitShade, moonlitSpans } from "./strip";
+import { layerDepths, thermoclines, transitNear } from "./thermocline";
 import { indexAt, strideIndices, timeOf, type Track } from "./track";
 
 const CHART_POINTS = 1500;
@@ -405,6 +406,15 @@ function chartSeries(track: Track, dem: Dem | null): ChartSeries[] {
   const seafloor = dem ? idx.map((i) => elevationAt(dem, track.lat[i]!, track.lon[i]!)) : null;
   const depthLines: Line[] = [{ ys: pick(track.depth).map((d) => -d), color: "#fbbf24", label: "Animal", fmt: (v) => `${(-v).toFixed(0)} m` }];
   if (seafloor) depthLines.push({ ys: seafloor, color: "#94a3b8", label: "Seafloor (DEM)", dash: "3 2", fmt: (v) => `${(-v).toFixed(0)} m` });
+  for (const k of [0, 1] as const)
+    if (thermoclines(track).some((tr) => tr.layers[k]))
+      depthLines.push({
+        ys: pick(layerDepths(track, k)).map((d) => -d),
+        color: "#cbd5e1",
+        label: k ? "Lower thermocline" : "Upper thermocline",
+        dash: k ? "1 3" : "5 3",
+        fmt: (v) => `${(-v).toFixed(0)} m`,
+      });
   // Dynamic body acceleration, each on its own chart: ODBA (sum of the absolute axes) is never below VeDBA (vector
   // length) for the same motion, up to root 3 times it, so on one axis ODBA covered VeDBA.
   const unit = track.units.vedba || "m/s^2";
@@ -646,6 +656,100 @@ function PostureByDepth({ track, collectId }: { track: Track; collectId: string 
   );
 }
 
+const utcHm = (t: number) => new Date(t * 1000).toISOString().slice(11, 16);
+
+/**
+ * Temperature against depth on the descent or ascent nearest the cursor (within 6 h): the profile the thermocline
+ * lines come from, its layers shaded, and the animal's depth at the cursor marked.
+ */
+function TemperatureProfile({ track, cursor, collectId }: { track: Track; cursor: number; collectId: string }) {
+  const transits = useMemo(() => thermoclines(track), [track]);
+  const tr = transits.length ? transitNear(track, timeOf(track, cursor)) : null;
+  const fig = useRef<HTMLElement>(null);
+  const [info, setInfo] = useState(false);
+  const title = `Temperature profile, ${track.manifest.deployment_id}`;
+  const text = () =>
+    tr
+      ? lines([
+          ["chart", `Temperature against depth on the ${tr.dir === "down" ? "descent" : "ascent"} at ${utcHm(tr.tStart)} UTC, median per 2 m, smoothed over 6 m`],
+          ...tr.layers.map((l, k): [string, string] => [
+            `${k ? "lower" : "upper"} thermocline`,
+            `${l.top.toFixed(0)} to ${l.bottom.toFixed(0)} m, steepest at ${l.peak.toFixed(0)} m (${l.grad.toFixed(2)} degC/m), ${l.tTop.toFixed(1)} to ${l.tBottom.toFixed(1)} degC`,
+          ]),
+          ["sensor lag", tr.lagM == null ? "no descent and ascent pair within 3 h" : `the descent reads ${tr.lagM} m deeper than the ascent`],
+        ])
+      : "No descent or ascent within 6 h of the cursor.";
+  useCollectItem(collectId, title, text, fig);
+  if (!transits.length) return null;
+  const W = 420;
+  const H = 260;
+  const L = 44;
+  const B = 22;
+  const zMax = tr ? Math.ceil(tr.depth[tr.depth.length - 1]! / 50) * 50 : 100;
+  const temps = tr ? Array.from(tr.temp) : [0, 1];
+  const tLo = Math.floor(Math.min(...temps));
+  const tHi = Math.ceil(Math.max(...temps));
+  const x = (v: number) => L + ((v - tLo) / Math.max(1, tHi - tLo)) * (W - L - 8);
+  const y = (z: number) => 6 + (z / zMax) * (H - B - 6);
+  const zNow = track.depth[cursor]!;
+  const zStep = niceStep(zMax, 5);
+  const tStep = Math.max(1, niceStep(tHi - tLo, 5));
+  return (
+    <figure ref={fig} data-collect-item>
+      <figcaption className="mb-1 flex flex-wrap items-center text-xs text-muted">
+        <CollectButton id={collectId} title={title} kind="chart" />
+        Temperature profile
+        <InfoButton open={info} onToggle={() => setInfo(!info)} what="this chart" />
+        <span className="ml-3">
+          {tr
+            ? `${tr.dir === "down" ? "Descent" : "Ascent"} at ${utcHm(tr.tStart)} UTC` +
+              (tr.layers.length ? `; ${tr.layers.map((l, k) => `${k ? "lower" : "upper"} thermocline ${l.peak.toFixed(0)} m`).join(", ")}` : "; no thermocline")
+            : "No descent or ascent within 6 h of the cursor"}
+        </span>
+      </figcaption>
+      {tr && (
+        <svg viewBox={`0 0 ${W} ${H}`} className="w-full max-w-md" role="img" aria-label={title}>
+          {tr.layers.map((l, k) => (
+            <g key={k}>
+              <title>{`${k ? "Lower" : "Upper"} thermocline: ${l.top.toFixed(0)} to ${l.bottom.toFixed(0)} m, steepest at ${l.peak.toFixed(0)} m, ${l.grad.toFixed(2)} °C/m`}</title>
+              <rect x={L} width={W - L - 8} y={y(l.top)} height={Math.max(1, y(l.bottom) - y(l.top))} fill="#cbd5e1" fillOpacity={0.12} />
+              <line x1={L} x2={W - 8} y1={y(l.peak)} y2={y(l.peak)} stroke="#cbd5e1" strokeDasharray={k ? "1 3" : "5 3"} />
+            </g>
+          ))}
+          {Array.from({ length: Math.floor(zMax / zStep) + 1 }, (_, j) => j * zStep).map((z) => (
+            <text key={`z${z}`} x={L - 4} y={y(z) + 3} textAnchor="end" fontSize={9} fill="currentColor" opacity={0.6}>
+              {z} m
+            </text>
+          ))}
+          {Array.from({ length: Math.floor((tHi - tLo) / tStep) + 1 }, (_, j) => tLo + j * tStep).map((v) => (
+            <text key={`t${v}`} x={x(v)} y={H - 6} textAnchor="middle" fontSize={9} fill="currentColor" opacity={0.6}>
+              {v} °C
+            </text>
+          ))}
+          <polyline
+            points={Array.from(tr.depth, (z, j) => `${x(tr.temp[j]!).toFixed(1)},${y(z).toFixed(1)}`).join(" ")}
+            fill="none"
+            stroke="#f87171"
+            strokeWidth={1.5}
+          />
+          {Number.isFinite(zNow) && zNow <= zMax && (
+            <g>
+              <title>{`The animal at the cursor: ${zNow.toFixed(0)} m`}</title>
+              <line x1={L} x2={W - 8} y1={y(zNow)} y2={y(zNow)} stroke="#facc15" strokeOpacity={0.7} />
+            </g>
+          )}
+        </svg>
+      )}
+      <InfoNote open={info} doc="viewer.html#thermoclines">
+        The tag&apos;s own readings on one pass through the water column: median per 2 m, smoothed over 6 m. Shaded:
+        where temperature falls at least 0.05 °C/m around a steepest point of 0.1 °C/m or more, with at least 1 °C
+        between top and bottom. Yellow: the animal&apos;s depth at the cursor.
+        {tr?.lagM != null && ` Sensor lag: this descent reads each temperature ${tr.lagM} m deeper than the ascent within 3 h of it.`}
+      </InfoNote>
+    </figure>
+  );
+}
+
 /** The (i) button for a chart's method note; the note itself is drawn by InfoNote, under the chart. */
 function InfoButton({ open, onToggle, what }: { open: boolean; onToggle: () => void; what: string }) {
   return (
@@ -852,6 +956,7 @@ export default function Charts({
             text={() => chartText(s, track, cursor)}
           />
           {s.id === "posture" && <PostureByDepth track={track} collectId={`${collectKey}:chart-posture-depth`} />}
+          {s.id === "temperature" && <TemperatureProfile track={track} cursor={cursor} collectId={`${collectKey}:chart-temperature-profile`} />}
         </Fragment>
       ))}
     </div>

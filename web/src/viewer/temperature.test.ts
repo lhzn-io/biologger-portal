@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { temperatureColor, temperatureScale } from "./temperature";
+import { temperatureColor, temperatureFraction, temperatureScale } from "./temperature";
 import type { Track } from "./track";
 
 const track = (temps: number[] | null): Track =>
@@ -42,5 +42,14 @@ describe("temperature", () => {
     expect(r1).toBeGreaterThan(b1);
     expect(temperatureColor(10, 10, 20)).toEqual(temperatureColor(0, 10, 20));
     expect(temperatureColor(NaN, 10, 20)).toEqual([0.6, 0.6, 0.6]);
+  });
+
+  it("puts the ramp's middle at a chosen temperature", () => {
+    expect(temperatureFraction(15, 10, 20)).toBe(0.5);
+    expect(temperatureFraction(13, 10, 20, 13)).toBe(0.5);
+    expect(temperatureFraction(11.5, 10, 20, 13)).toBe(0.25);
+    expect(temperatureFraction(16.5, 10, 20, 13)).toBe(0.75);
+    expect(temperatureFraction(15, 10, 20, 25)).toBe(0.5); // a middle outside the ends is ignored
+    expect(temperatureColor(13, 10, 20, 13)).toEqual(temperatureColor(15, 10, 20));
   });
 });
