@@ -8,6 +8,7 @@ import { createVantage, type Vantage } from "../vendor/vantagekit/vantagekit-thr
 import { activityColor, LINE_POINTS, segmentMeans } from "./activity";
 import { CurrentArrowLayer } from "./arrowLayer";
 import { setLinePoints } from "./lineGeometry";
+import { ThermoclineLayer } from "./thermoclineLayer";
 import { DETAIL_HALF_S, detailWindow, keepWindow, refinedIndices, strideStep, wantDetail, type DetailWindow } from "./detail";
 import { loadAnimalModel } from "./animal";
 import { currentColor } from "./current";
@@ -49,6 +50,8 @@ interface SceneState {
   inspector: InspectorView;
   /** The current arrows along the track, when the track has a current correction. */
   arrows: CurrentArrowLayer | null;
+  /** The thermocline disks under the animal, when the track has temperature. */
+  thermo: ThermoclineLayer | null;
 }
 
 /** Another reconstruction of the same deployment, drawn in one color with a dot where it is at the cursor time. */
@@ -125,6 +128,7 @@ export default function Scene3D({
   colorBy = "depth",
   colorMax,
   colorMin = 0,
+  colorMid,
   follow = false,
   chase = false,
   species,
@@ -137,6 +141,8 @@ export default function Scene3D({
   currentArrows = false,
   arrowTilt = true,
   hover = true,
+  thermoclines = false,
+  isotherm = null,
 }: {
   track: Track;
   dem: Dem | null;
@@ -150,6 +156,8 @@ export default function Scene3D({
   colorMax: number;
   /** The low end of the color scale, for a scale that does not start at 0 (temperature). */
   colorMin?: number;
+  /** The value at the middle of the color scale (temperature only); halfway by default. */
+  colorMid?: number | null;
   /** Hold the orbit point on the animal as the cursor moves (orbit and zoom only; no pan). */
   follow?: boolean;
   /**
@@ -176,6 +184,10 @@ export default function Scene3D({
   arrowTilt?: boolean;
   /** Show a readout of the current arrow or track sample under the pointer. */
   hover?: boolean;
+  /** Draw the thermocline disks under the animal (tracks with temperature only). */
+  thermoclines?: boolean;
+  /** With the disks: also a dashed ring where the water reaches this temperature (degC). */
+  isotherm?: number | null;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const state = useRef<SceneState | null>(null);
@@ -209,12 +221,16 @@ export default function Scene3D({
   useEffect(() => {
     hoverOn.current = hover;
   }, [hover]);
+  const thermoOn = useRef({ on: thermoclines, iso: isotherm });
+  useEffect(() => {
+    thermoOn.current = { on: thermoclines, iso: isotherm };
+  }, [thermoclines, isotherm]);
   const tiltOn = useRef(arrowTilt);
   useEffect(() => {
     tiltOn.current = arrowTilt;
   }, [arrowTilt]);
   // The track's coloring, for recoloring it when the full-rate stretch near the animal changes (in the loop).
-  const colorArgs = useRef({ colorBy, colorMax, colorMin, solidColor });
+  const colorArgs = useRef({ colorBy, colorMax, colorMin, colorMid, solidColor });
 
   // Build the scene once per track and DEM.
   useEffect(() => {
@@ -322,7 +338,7 @@ export default function Scene3D({
     const lineIdx = strideIndices(track.count, LINE_POINTS);
     const lineGeo = new LineGeometry();
     lineGeo.setPositions(linePositions(track, lineIdx, exag));
-    lineGeo.setColors(lineColors(track, lineIdx, colorBy, colorMax, solidColor, colorMin));
+    lineGeo.setColors(lineColors(track, lineIdx, colorBy, colorMax, solidColor, colorMin, colorMid));
     const lineMat = new LineMaterial({ vertexColors: true, linewidth: 2.5, worldUnits: false });
     const line = new Line2(lineGeo, lineMat);
     scene.add(line);
@@ -330,6 +346,9 @@ export default function Scene3D({
     // Where the water flows along the track: fine vectors, shown when zoomed in close enough (rebuilt each frame).
     const arrows = track.current ? new CurrentArrowLayer(track, S, dem, lineIdx) : null;
     if (arrows) scene.add(arrows.group);
+    // The thermoclines under the animal, from the tag's own profiles (placed each frame).
+    const thermo = track.temperature ? new ThermoclineLayer(track, S) : null;
+    if (thermo) scene.add(thermo.group);
 
     // Other reconstructions are added by their own effect below, so ticking one does not rebuild the scene.
     const otherStates: OtherState[] = [];
@@ -494,7 +513,7 @@ export default function Scene3D({
     let chaseAtt: { yaw: number; pitch: number } | null = null; // the attitude the chase camera last turned to
     const st: SceneState = {
       renderer, scene, camera, nav, terrain, terrainZ, line, lineIdx, lineStride: lineIdx, lineWin: null, marker, drop, exag, frame: 0,
-      trueLen: DEFAULT_LENGTH_M * S, cursor, others: otherStates, inspector: new InspectorView(el), arrows,
+      trueLen: DEFAULT_LENGTH_M * S, cursor, others: otherStates, inspector: new InspectorView(el), arrows, thermo,
     }; // prettier-ignore
     let described = ""; // the inspector settings its corner note was last written for
     // Scene units per screen pixel at distance d from the camera.
@@ -627,7 +646,7 @@ export default function Scene3D({
         setLinePoints(
           st.line.geometry as LineGeometry,
           linePositions(track, idx, st.exag),
-          lineColors(track, idx, ca.colorBy, ca.colorMax, ca.solidColor, ca.colorMin),
+          lineColors(track, idx, ca.colorBy, ca.colorMax, ca.solidColor, ca.colorMin, ca.colorMid),
         );
       });
       for (const o of st.others) {
@@ -642,6 +661,10 @@ export default function Scene3D({
       if (st.arrows) {
         st.arrows.visible = !!arrowsOn.current;
         if (arrowsOn.current) st.arrows.update(st.exag, perPixel(camera.position.distanceTo(nav.controls.getTarget(lookAt))), tiltOn.current);
+      }
+      if (st.thermo) {
+        const p = st.marker.position;
+        st.thermo.update(thermoOn.current.on, st.cursor, p.x, p.z, st.exag, thermoOn.current.iso);
       }
       renderer.render(scene, camera);
       if (pointer && hoverOn.current) showHover(pointer[0], pointer[1]);
@@ -814,10 +837,10 @@ export default function Scene3D({
 
   // A new color scale recolors the track in place (the camera stays).
   useEffect(() => {
-    colorArgs.current = { colorBy, colorMax, colorMin, solidColor };
+    colorArgs.current = { colorBy, colorMax, colorMin, colorMid, solidColor };
     const st = state.current;
-    if (st) (st.line.geometry as LineGeometry).setColors(lineColors(track, st.lineIdx, colorBy, colorMax, solidColor, colorMin));
-  }, [track, colorBy, colorMax, colorMin, solidColor]);
+    if (st) (st.line.geometry as LineGeometry).setColors(lineColors(track, st.lineIdx, colorBy, colorMax, solidColor, colorMin, colorMid));
+  }, [track, colorBy, colorMax, colorMin, colorMid, solidColor]);
 
   return (
     <div
@@ -828,7 +851,7 @@ export default function Scene3D({
   );
 }
 
-function lineColors(track: Track, idx: number[], colorBy: TrackColor, max: number, solid?: string, min = 0): number[] {
+function lineColors(track: Track, idx: number[], colorBy: TrackColor, max: number, solid?: string, min = 0, mid?: number | null): number[] {
   if (solid) {
     const c = new THREE.Color(solid);
     return idx.flatMap(() => [c.r, c.g, c.b]);
@@ -837,7 +860,7 @@ function lineColors(track: Track, idx: number[], colorBy: TrackColor, max: numbe
   if (colorBy === "current" && track.current)
     return Array.from(segmentMeans(track.current.speed, idx)).flatMap((v) => currentColor(v, max));
   if (colorBy === "temperature" && track.temperature)
-    return Array.from(segmentMeans(track.temperature, idx)).flatMap((v) => temperatureColor(v, min, max));
+    return Array.from(segmentMeans(track.temperature, idx)).flatMap((v) => temperatureColor(v, min, max, mid));
   return idx.flatMap((i) => trackDepthColor(track.depth[i]!, max));
 }
 

@@ -2,6 +2,7 @@
 import { elevationAt, type Dem } from "./dem";
 import { MOONRISE_DEG, moonElevation, moonLitFraction } from "./moon";
 import { solarElevation } from "./posture";
+import { layerDepths, thermoclines } from "./thermocline";
 import { indexAt, timeOf, type Track } from "./track";
 
 export interface StripSeries {
@@ -17,6 +18,8 @@ export interface StripSeries {
   scale?: string;
   /** Why the values are what they are, when that is not obvious (shown on hover). */
   note?: string;
+  /** Drawn as a dashed line (an SVG dash array) through each column's middle instead of a filled band. */
+  dash?: string;
   values: (track: Track, dem: Dem | null) => ArrayLike<number> | null;
 }
 
@@ -100,6 +103,22 @@ export const STRIP_SERIES: StripSeries[] = [
     note: "Water temperature from the tag's external sensor",
     values: (t) => t.temperature,
   },
+  ...([0, 1] as const).map(
+    (k): StripSeries => ({
+      key: k ? "thermo_lower" : "thermo_upper",
+      label: k ? "lower thermocline" : "upper thermocline",
+      unit: "m",
+      color: "#cbd5e1",
+      digits: 0,
+      down: true,
+      scale: "depth",
+      dash: k ? "2 3" : "6 3",
+      note:
+        "Depth where temperature falls fastest, from the tag's own descents and ascents (each one a temperature " +
+        "profile); joined between passes up to a day apart, held 6 h around a single pass",
+      values: (t) => (thermoclines(t).some((tr) => tr.layers[k]) ? layerDepths(t, k) : null),
+    }),
+  ),
   {
     key: "moon",
     label: "moonlight",

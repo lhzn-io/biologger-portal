@@ -26,6 +26,10 @@ export interface PageLink {
   hover?: boolean | null;
   /** Current arrows tilted by the vertical current: on, off, or null for the default (on). */
   tilt?: boolean | null;
+  /** Thermocline disks under the animal in the 3D view (off by default). */
+  thermo?: boolean;
+  /** The temperature scale's middle (degC), or null for halfway between its ends. */
+  tmid?: number | null;
 }
 
 /** The 3D view's track colors: the animal's depth, its ODBA (body acceleration, an activity measure), or the speed
@@ -80,6 +84,9 @@ export function readPageLink(search: string): PageLink {
   if (hover === "1" || hover === "0") out.hover = hover === "1";
   const tilt = p.get("tilt");
   if (tilt === "1" || tilt === "0") out.tilt = tilt === "1";
+  if (p.get("thermo") === "1") out.thermo = true;
+  const tmid = Number(p.get("tmid"));
+  if (p.has("tmid") && Number.isFinite(tmid) && tmid > -5 && tmid < 40) out.tmid = tmid;
   return out;
 }
 
@@ -107,4 +114,8 @@ export function writePageLink(params: URLSearchParams, s: Required<PageLink>): v
   else params.delete("hover");
   if (s.tilt != null) params.set("tilt", s.tilt ? "1" : "0");
   else params.delete("tilt");
+  if (s.thermo) params.set("thermo", "1");
+  else params.delete("thermo");
+  if (s.tmid != null) params.set("tmid", String(s.tmid));
+  else params.delete("tmid");
 }

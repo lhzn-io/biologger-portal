@@ -327,12 +327,80 @@ re-exported.
   99th percentile, widened to whole degrees and to at least 2 degrees, so a few odd values do not
   compress the rest; colors past the ends hold the end colors. Because each track gets its own
   range, a color does not mean the same temperature on two tracks; the legend gives the range.
+- *Set the middle* (under *Water temperature* in Controls): a slider in half degrees that puts the
+  ramp's middle, where teal turns to yellow, at a chosen temperature. The ends stay where they are;
+  each half of the ramp stretches to fit, so the track splits into water cooler and warmer than the
+  chosen value at a glance. The legend names the middle, and the link keeps it (``tmid``), so a
+  shared view or a saved moment shows the same colors. With *Thermoclines* on, a dashed ring marks
+  the depth where the nearest profile reaches that temperature (see `Thermoclines`_).
 
 **Limits.** A temperature sensor takes time to settle when the water around it changes, so on a fast
 dive or climb the reading lags the depth: through a thermocline it reads warm for a moment on the way
 down and cool on the way up. Compare the descent and ascent through the same layer before reading a
 step as a feature of the water. The interpolation draws a straight line between readings, which is
 fine at one reading a second; it cannot show structure between readings logged further apart.
+
+Thermoclines
+------------
+
+A track with water temperature also shows where temperature falls fastest with depth, estimated
+from the animal's own dives (:src:`web/src/viewer/thermocline.ts`). Nothing is fit to a model and
+nothing comes from outside the bundle: each descent from near the surface to depth, and each ascent
+back, records temperature at every depth it passes, like a CTD cast.
+
+**Method.**
+
+1. *Passes.* A descent runs from the last sample at 15 m or shallower to the first at 300 m or
+   deeper, within two hours; an ascent the reverse. A track that never reaches 300 m uses passes to
+   60 m instead, so it shows only shallow layers. The 30 minutes on either side of a pass join its
+   profile, so the surface layer and the water below 300 m are sampled.
+2. *Profile.* The median temperature in each 2 m depth bin over the pass, empty bins filled by a
+   straight line between their neighbors, then a running mean over three bins (6 m). A pause during
+   the descent adds readings to its own bins and does not move the profile.
+3. *Layers.* The fall rate is the temperature drop per meter. A layer is a run of bins falling at
+   least 0.05 degrees C per meter, whose steepest bin reaches 0.1 and whose top is at least 1 degree
+   warmer than its bottom; runs closer than 30 m are one layer. Each pass keeps its two layers with
+   the largest temperature drop, named upper and lower by depth, not by season or a fixed depth.
+   The 30 m is a judgment between two cases in the data: inside WHOI.001_20250827's broad lower
+   layer the fall rate dips for 24 m, which would split it, while WHOI.006_20250828's two layers are
+   38 m apart.
+4. *Between passes.* A layer's steepest depth is joined in time between consecutive passes that both
+   show it when they are at most a day apart, and held for 6 hours around a pass otherwise; elsewhere
+   there is no line.
+
+**Where it appears.**
+
+- The *upper thermocline* and *lower thermocline* series on the studio timeline: dashed lines on
+  the depth scale.
+- Dashed lines on the *Depth* chart, and the readout's *Thermoclines (from the tag)*.
+- The *Temperature profile* chart, under *Water temperature*: the pass nearest the cursor (within 6
+  hours), its layers shaded from top to bottom, and the animal's depth at the cursor.
+- *Thermoclines* in Controls: a translucent gray disk 1 km across, centered under the animal, at each
+  layer's depth for the cursor time. The disk is local to the animal; it does not claim the layer
+  is flat or known beyond where the animal was.
+
+**Checks.** On WHOI.001_20250827 the three passes give an upper layer steepest at 15 to 29 m and a
+lower one at 229 to 289 m (bands 163 to 233, 279 to 345 and 243 to 371 m). Changing the bin (1 to 4
+m), the smoothing (2 to 10 m), the extent threshold (0.03 to 0.07), the merge distance (20 to 60 m)
+or the minimum drop (0.5 to 2 degrees) one at a time moves each steepest depth by less than its
+layer's thickness; on the second day's broad lower layer the pick moves within its band, between 285
+and 365 m. Raising the steepest-point threshold to 0.15 or 0.2 drops the lower layer on some passes,
+whose steepest fall is 0.15 to 0.22 degrees C per meter. The same settings, unchanged, give one
+layer at 21 to 25 m on both of RED001_20220812's passes, an upper layer at a median 17 m on all 48 of
+19A0564_20250723's passes (a lower one on 2), and on WHOI.006_20250828 layers near 45 to 55 m and,
+on two of three passes, a second at 139 or 229 m.
+
+**Limits.**
+
+- A moving animal samples different water on the way down and the way up, so a pass mixes change
+  with depth and change across a front. Two passes hours apart can differ because the water did.
+- Sensor lag moves a layer slightly deeper on a descent and shallower on an ascent. The profile chart
+  gives the offset for a descent and the ascent within 3 hours of it (a few meters on these tags);
+  the layers are not corrected for it.
+- The steepest point of a broad layer is not well defined: the layer's top and bottom, shaded on the
+  profile chart, describe it better than the line.
+- Upper and lower are by depth within each pass. Where a pass shows one layer, it is the upper one,
+  whatever its depth.
 
 Moonlight
 ---------

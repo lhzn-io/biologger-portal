@@ -52,6 +52,12 @@ export default function SceneControls({
   hasVertical,
   hover,
   onHover,
+  thermo,
+  onThermo,
+  hasThermocline,
+  tempRange,
+  tempMid,
+  onTempMid,
 }: {
   onFocus: () => void;
   /** The view fills the browser window. */
@@ -99,6 +105,15 @@ export default function SceneControls({
   /** The hover readout is shown. */
   hover: boolean;
   onHover: (on: boolean) => void;
+  /** Thermocline disks under the animal are shown. */
+  thermo: boolean;
+  onThermo: (on: boolean) => void;
+  /** The tag's profiles show at least one thermocline. */
+  hasThermocline: boolean;
+  /** The temperature scale's ends (degC), null without temperature; and its chosen middle, null for halfway. */
+  tempRange: [number, number] | null;
+  tempMid: number | null;
+  onTempMid: (mid: number | null) => void;
 }) {
   const [open, setOpen] = useState(false);
   return (
@@ -209,6 +224,36 @@ export default function SceneControls({
                 </span>
               </span>
             </label>
+            {tempRange && trackColor === "temperature" && (
+              <div className="ml-5 space-y-0.5">
+                <label className="flex items-start gap-2">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5"
+                    checked={tempMid != null}
+                    onChange={(e) => onTempMid(e.target.checked ? Math.round(tempRange[0] + tempRange[1]) / 2 : null)}
+                  />
+                  <span>
+                    Set the middle
+                    <span className="block opacity-80">the temperature where the colors turn from cool to warm</span>
+                  </span>
+                </label>
+                {tempMid != null && (
+                  <label className="ml-5 flex items-center gap-2">
+                    <input
+                      type="range"
+                      min={tempRange[0] + 0.5}
+                      max={tempRange[1] - 0.5}
+                      step={0.5}
+                      value={tempMid}
+                      aria-label="Middle of the temperature scale, degrees C"
+                      onChange={(e) => onTempMid(Number(e.target.value))}
+                    />
+                    <span className="font-mono">{tempMid.toFixed(1)} °C</span>
+                  </label>
+                )}
+              </div>
+            )}
             <label className={`flex items-start gap-2 ${hasCurrent ? "" : "opacity-50"}`}>
               <input type="checkbox" className="mt-0.5" disabled={!hasCurrent} checked={arrows && hasCurrent} onChange={(e) => onArrows(e.target.checked)} />
               <span>
@@ -227,6 +272,17 @@ export default function SceneControls({
               <span>
                 Tilt with the vertical current
                 <span className="block opacity-80">{hasVertical ? "rising or sinking water, exaggerated like the depth" : "this model gives no vertical current"}</span>
+              </span>
+            </label>
+            <label className={`flex items-start gap-2 ${hasThermocline ? "" : "opacity-50"}`}>
+              <input type="checkbox" className="mt-0.5" disabled={!hasThermocline} checked={thermo && hasThermocline} onChange={(e) => onThermo(e.target.checked)} />
+              <span>
+                Thermoclines
+                <span className="block opacity-80">
+                  {hasThermocline
+                    ? `disks 1 km across under the animal, from the tag's own dive profiles${tempMid != null ? `; dashed ring at ${tempMid.toFixed(1)} °C` : ""}`
+                    : "no temperature profile in this track"}
+                </span>
               </span>
             </label>
             <label className="flex items-start gap-2">

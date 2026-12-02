@@ -81,6 +81,20 @@ export default function StudioStrip({
         const f = (v - min) / span;
         return 2 + (s.down ? f : 1 - f) * (HEIGHT - 4);
       };
+      if (s.dash) {
+        // A line through each column's middle, broken where a column has no value.
+        let d = "";
+        let pen = "M";
+        for (let c = 0; c < width; c++) {
+          if (!Number.isFinite(lo[c]!)) {
+            pen = "M";
+            continue;
+          }
+          d += `${pen}${c + 0.5},${y((lo[c]! + hi[c]!) / 2).toFixed(1)}`;
+          pen = "L";
+        }
+        return { key: s.key, color: s.color, d, dash: s.dash };
+      }
       // The envelope as one closed band: along the column maxima, back along the minima.
       let d = "";
       let open = false;
@@ -102,7 +116,7 @@ export default function StudioStrip({
         }
       }
       flush(bottom);
-      return { key: s.key, color: s.color, d };
+      return { key: s.key, color: s.color, d, dash: undefined };
     });
   }, [shown, data, width]);
   // Twilight and night, with their edges at the sun's crossing times, placed on the strip's time axis.
@@ -156,7 +170,7 @@ export default function StudioStrip({
               className={`flex items-center gap-1 rounded px-1 ${on ? "text-ink" : "text-muted opacity-70 hover:opacity-100"}`}
               onClick={() => toggle(s.key)}
             >
-              <span style={{ color: s.color }}>{on ? "■" : "□"}</span>
+              <span style={{ color: s.color }}>{s.dash ? (on ? "┅" : "┄") : on ? "■" : "□"}</span>
               {s.label}
               {on && <span className="font-mono text-muted">{fmt(v, s)}</span>}
             </button>
@@ -193,9 +207,13 @@ export default function StudioStrip({
               <title>{l.title}</title>
             </rect>
           ))}
-          {paths.map((p) => (
-            <path key={p.key} d={p.d} fill={p.color} fillOpacity={0.55} stroke={p.color} strokeOpacity={0.8} strokeWidth={0.6} />
-          ))}
+          {paths.map((p) =>
+            p.dash ? (
+              <path key={p.key} d={p.d} fill="none" stroke={p.color} strokeOpacity={0.9} strokeWidth={1.4} strokeDasharray={p.dash} />
+            ) : (
+              <path key={p.key} d={p.d} fill={p.color} fillOpacity={0.55} stroke={p.color} strokeOpacity={0.8} strokeWidth={0.6} />
+            ),
+          )}
           {fixes.map((f) => (
             <g key={f.kind}>
               <line x1={f.x} x2={f.x} y1={0} y2={HEIGHT} stroke="#e2e8f0" strokeOpacity={0.5} strokeDasharray="2 3" />
