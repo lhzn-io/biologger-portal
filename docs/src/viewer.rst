@@ -353,7 +353,12 @@ back, records temperature at every depth it passes, like a CTD cast.
 1. *Passes.* A descent runs from the last sample at 15 m or shallower to the first at 300 m or
    deeper, within two hours; an ascent the reverse. A track that never reaches 300 m uses passes to
    60 m instead, so it shows only shallow layers. The 30 minutes on either side of a pass join its
-   profile, so the surface layer and the water below 300 m are sampled.
+   profile, so the surface layer and the water below 300 m are sampled. On these tracks the full
+   passes are mostly the dawn descent and the dusk ascent, about two a day.
+   *Partial passes* are the shorter excursions from 15 m to 40 m and back, with 5 minutes of readings
+   on either side. They sample only the top of the upper layer, so each keeps at most its upper
+   layer, drawn fainter, and none is joined into the layer lines. Night excursions are mostly
+   shallower than that: on WHOI.001_20260728, 15 of 619 excursions below 15 m reach 40 m.
 2. *Profile.* The median temperature in each 2 m depth bin over the pass, empty bins filled by a
    straight line between their neighbors, then a running mean over three bins (6 m). A pause during
    the descent adds readings to its own bins and does not move the profile.
@@ -364,9 +369,11 @@ back, records temperature at every depth it passes, like a CTD cast.
    The 30 m is a judgment between two cases in the data: inside WHOI.001_20250827's broad lower
    layer the fall rate dips for 24 m, which would split it, while WHOI.006_20250828's two layers are
    38 m apart.
-4. *Between passes.* A layer's steepest depth is joined in time between consecutive passes that both
-   show it when they are at most a day apart, and held for 6 hours around a pass otherwise; elsewhere
-   there is no line.
+4. *Between passes.* A layer's steepest depth is joined in time between consecutive full passes that
+   both show it when they are at most 12 hours apart, and held for 6 hours around a pass otherwise;
+   elsewhere there is no line. A dusk ascent and the next dawn descent are joined; a dawn descent and
+   the dusk ascent about 15 hours later are not, since the animal spends that time deep and far away
+   and no pass measures the layer in between.
 
 **Where it appears.**
 
@@ -375,6 +382,14 @@ back, records temperature at every depth it passes, like a CTD cast.
 - Dashed lines on the *Depth* chart, and the readout's *Thermoclines (from the tag)*.
 - The *Temperature profile* chart, under *Water temperature*: the pass nearest the cursor (within 6
   hours), its layers shaded from top to bottom, and the animal's depth at the cursor.
+- The *Temperature section* chart, under it: the whole deployment at once. Each pass is a column
+  colored by the temperatures it measured, on the track's temperature scale, over only the depths
+  it sampled, so the time between passes stays empty. Circles mark each pass's upper thermocline
+  and squares its lower one, with a bar for the layer from top to bottom; hollow, fainter circles
+  are partial passes. Dashed lines join full passes as the layer lines do. The animal's depth is a
+  gray line and night is shaded. Depth is on a square-root scale, so the upper 50 m has room. A click
+  moves the cursor. On WHOI.001_20260728 it shows the upper layer between 13 and 33 m over 8.7 days,
+  the surface water warming from about 23 to 25 degrees, and the animal at 10 to 25 m each night.
 - *Thermoclines* in Controls: a translucent gray disk 1 km across, centered under the animal, at each
   layer's depth for the cursor time. The disk is local to the animal; it does not claim the layer
   is flat or known beyond where the animal was.

@@ -14,7 +14,8 @@ import { elevationAt, type Dem } from "./dem";
 import { postureByDepth, quantile, UPRIGHT_DEG, wrap180, type SideStats } from "./posture";
 import { analyzeRoll, PITCH_LIMIT_DEG, STEP_AMBIGUOUS_DEG } from "./roll";
 import { LIGHT_SHADE, lightSpans, moonlitShade, moonlitSpans } from "./strip";
-import { layerDepths, thermoclines, transitNear } from "./thermocline";
+import { temperatureColor, temperatureScale } from "./temperature";
+import { BIN_M, BRIDGE_S, DIP_M, layerDepths, thermoclines, transitNear } from "./thermocline";
 import { indexAt, strideIndices, timeOf, type Track } from "./track";
 
 const CHART_POINTS = 1500;
@@ -750,6 +751,164 @@ function TemperatureProfile({ track, cursor, collectId }: { track: Track; cursor
   );
 }
 
+/** Depth ticks for the section's square-root axis, up to its bottom. */
+const SECTION_TICKS = [0, 10, 25, 50, 100, 200, 400, 800];
+
+/**
+ * The whole deployment's temperature section from the tag's own passes: each pass a column colored by the
+ * temperatures it measured, only over the depths it sampled (gaps stay empty), the thermoclines marked per pass
+ * (steepest point, with the band as a bar) and joined between full passes at most BRIDGE_S apart, the animal's
+ * depth as a faint line, night shaded. A click moves the cursor. Depth is on a square-root scale so the upper
+ * layer has room.
+ */
+function TemperatureSection({ track, cursor, onTime, collectId }: { track: Track; cursor: number; onTime: (t: number) => void; collectId: string }) {
+  const transits = useMemo(() => thermoclines(track), [track]);
+  const scale = useMemo(() => temperatureScale(track), [track]);
+  const fig = useRef<HTMLElement>(null);
+  const [info, setInfo] = useState(false);
+  const title = `Temperature section, ${track.manifest.deployment_id}`;
+  const full = useMemo(() => transits.filter((x) => !x.partial), [transits]);
+  const text = () =>
+    lines([
+      ["chart", "Temperature against depth on every pass of the deployment, from the tag's own readings; thermoclines per pass"],
+      ["passes", `${full.length} full (15 to 300 m), ${transits.length - full.length} partial (15 to ${DIP_M} m)`],
+      ...transits.map((x): [string, string] => [
+        `${new Date(x.tStart * 1000).toISOString().slice(0, 16)}Z ${x.dir}${x.partial ? " (partial)" : ""}`,
+        x.layers.map((l, k) => `${k ? "lower" : "upper"} ${l.peak.toFixed(0)} m (${l.top.toFixed(0)} to ${l.bottom.toFixed(0)} m)`).join("; ") || "no layer",
+      ]),
+    ]);
+  useCollectItem(collectId, title, text, fig);
+  const geom = useMemo(() => {
+    if (!transits.length || !scale) return null;
+    const W = 900;
+    const H = 280;
+    const L = 46;
+    const R = 8;
+    const T = 6;
+    const B = 22;
+    const t0 = timeOf(track, 0);
+    const t1 = timeOf(track, track.count - 1);
+    let deepest = 0;
+    for (const d of track.depth) if (d > deepest) deepest = d;
+    const bottoms = transits.flatMap((x) => x.layers.map((l) => l.bottom));
+    const zMax = Math.min(Math.ceil(deepest / 50) * 50, Math.max(200, Math.ceil((Math.max(0, ...bottoms) * 1.3) / 100) * 100));
+    const x = (t: number) => L + ((t - t0) / Math.max(1, t1 - t0)) * (W - L - R);
+    const y = (z: number) => T + Math.sqrt(Math.max(0, Math.min(z, zMax)) / zMax) * (H - T - B);
+    const minW = 25 * 60;
+    const css = (c: [number, number, number]) => `rgb(${c.map((v) => Math.round(v * 255)).join(",")})`;
+    const columns = transits.map((tr) => {
+      const w = Math.max(tr.tEnd - tr.tStart, minW);
+      const x0 = x(tr.t - w / 2);
+      const x1 = x(tr.t + w / 2);
+      const cells: { y0: number; y1: number; fill: string }[] = [];
+      for (let j = 0; j < tr.depth.length; j++) {
+        const z = tr.depth[j]!;
+        if (!tr.sampled[j] || z > zMax) continue;
+        cells.push({ y0: y(z - BIN_M / 2), y1: y(z + BIN_M / 2), fill: css(temperatureColor(tr.temp[j]!, scale.lo, scale.hi)) });
+      }
+      return { tr, x0, x1, cells };
+    });
+    const idx = strideIndices(track.count, 1500);
+    const animal = idx.map((i) => `${x(timeOf(track, i)).toFixed(1)},${y(track.depth[i]!).toFixed(1)}`).join(" ");
+    const night = lightSpans(track).map((l) => ({
+      x0: x(l.t0),
+      x1: x(l.t1),
+      fill: l.light === "night" ? "rgba(129, 140, 248, 0.10)" : "rgba(129, 140, 248, 0.05)",
+    }));
+    const joins = ([0, 1] as const).flatMap((k) => {
+      const pts = full.flatMap((tr) => (tr.layers[k] ? [{ t: tr.t, z: tr.layers[k].peak }] : []));
+      return pts.slice(1).flatMap((b, n) => {
+        const a = pts[n]!;
+        return b.t - a.t <= BRIDGE_S && a.z <= zMax && b.z <= zMax ? [{ k, x1: x(a.t), y1: y(a.z), x2: x(b.t), y2: y(b.z) }] : [];
+      });
+    });
+    const allDays: { x: number; label: string }[] = [];
+    for (let d = Math.ceil(t0 / 86400) * 86400; d <= t1; d += 86400) allDays.push({ x: x(d), label: new Date(d * 1000).toISOString().slice(5, 10) });
+    const step = Math.max(1, Math.ceil(allDays.length / 10));
+    return { W, H, L, R, T, B, zMax, x, y, columns, animal, night, joins, days: allDays.filter((_, n) => n % step === 0), t0, t1 };
+  }, [track, transits, full, scale]);
+  if (!geom) return null;
+  const { W, H, L, R, T, B, zMax, x, y, columns, animal, night, joins, days, t0, t1 } = geom;
+  const xNow = x(timeOf(track, cursor));
+  return (
+    <figure ref={fig} data-collect-item>
+      <figcaption className="mb-1 flex flex-wrap items-center text-xs text-muted">
+        <CollectButton id={collectId} title={title} kind="chart" />
+        Temperature section
+        <InfoButton open={info} onToggle={() => setInfo(!info)} what="this chart" />
+        <span className="ml-3">
+          {full.length} full passes, {transits.length - full.length} partial; circles mark the upper thermocline, squares the
+          lower, bars the layer band
+        </span>
+      </figcaption>
+      <svg
+        viewBox={`0 0 ${W} ${H}`}
+        className="w-full cursor-pointer"
+        role="img"
+        aria-label={title}
+        onClick={(e) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          const f = ((e.clientX - r.left) / r.width) * W;
+          onTime(t0 + ((f - L) / (W - L - R)) * (t1 - t0));
+        }}
+      >
+        {night.map((n, k) => (
+          <rect key={`n${k}`} x={n.x0} width={Math.max(0, n.x1 - n.x0)} y={T} height={H - T - B} fill={n.fill} />
+        ))}
+        {SECTION_TICKS.filter((z) => z <= zMax).map((z) => (
+          <g key={`z${z}`}>
+            <line x1={L} x2={W - R} y1={y(z)} y2={y(z)} stroke="currentColor" strokeOpacity={0.08} />
+            <text x={L - 4} y={y(z) + 3} textAnchor="end" fontSize={9} fill="currentColor" opacity={0.6}>
+              {z} m
+            </text>
+          </g>
+        ))}
+        {days.map((d) => (
+          <text key={d.label} x={d.x} y={H - 6} textAnchor="middle" fontSize={9} fill="currentColor" opacity={0.6}>
+            {d.label}
+          </text>
+        ))}
+        {columns.map(({ tr, x0, x1, cells }) => (
+          <g key={tr.i0} opacity={tr.partial ? 0.6 : 1}>
+            <title>
+              {`${tr.partial ? "Partial pass" : tr.dir === "down" ? "Descent" : "Ascent"} at ${utcHm(tr.tStart)} UTC` +
+                (tr.layers.length ? `: ${tr.layers.map((l, k) => `${k ? "lower" : "upper"} thermocline ${l.peak.toFixed(0)} m`).join(", ")}` : "")}
+            </title>
+            {cells.map((c, k) => (
+              <rect key={k} x={x0} width={Math.max(1, x1 - x0)} y={c.y0} height={Math.max(0.5, c.y1 - c.y0)} fill={c.fill} />
+            ))}
+          </g>
+        ))}
+        <polyline points={animal} fill="none" stroke="currentColor" strokeOpacity={0.35} strokeWidth={0.7} />
+        {joins.map((j, n) => (
+          <line key={`j${n}`} x1={j.x1} y1={j.y1} x2={j.x2} y2={j.y2} stroke="currentColor" strokeOpacity={0.6} strokeDasharray={j.k ? "1 3" : "4 3"} />
+        ))}
+        {columns.flatMap(({ tr }) =>
+          tr.layers.map((l, k) =>
+            l.peak > zMax ? null : (
+              <g key={`m${tr.i0}:${k}`} opacity={tr.partial ? 0.55 : 1}>
+                <line x1={x(tr.t)} x2={x(tr.t)} y1={y(l.top)} y2={y(l.bottom)} stroke="currentColor" strokeWidth={1.2} strokeOpacity={0.6} />
+                {k ? (
+                  <rect x={x(tr.t) - 3} y={y(l.peak) - 3} width={6} height={6} fill="#0b1220" stroke="currentColor" strokeWidth={1} />
+                ) : (
+                  <circle cx={x(tr.t)} cy={y(l.peak)} r={3} fill={tr.partial ? "none" : "#0b1220"} stroke="currentColor" strokeWidth={1} />
+                )}
+              </g>
+            ),
+          ),
+        )}
+        <line x1={xNow} x2={xNow} y1={T} y2={H - B} stroke="#facc15" strokeWidth={1.2} />
+      </svg>
+      <InfoNote open={info} doc="viewer.html#thermoclines">
+        Each column is one pass of the animal through the water: full passes from 15 to 300 m (usually the dawn descent and
+        the dusk ascent) and, drawn fainter, partial ones from 15 to {DIP_M} m and back, which sample only the top of the
+        upper layer. Columns cover only the depths the pass sampled, colored on this track&apos;s temperature scale. Dashed
+        lines join full passes at most 12 h apart; between passes nothing is measured. Gray line: the animal&apos;s depth.
+      </InfoNote>
+    </figure>
+  );
+}
+
 /** The (i) button for a chart's method note; the note itself is drawn by InfoNote, under the chart. */
 function InfoButton({ open, onToggle, what }: { open: boolean; onToggle: () => void; what: string }) {
   return (
@@ -957,6 +1116,7 @@ export default function Charts({
           />
           {s.id === "posture" && <PostureByDepth track={track} collectId={`${collectKey}:chart-posture-depth`} />}
           {s.id === "temperature" && <TemperatureProfile track={track} cursor={cursor} collectId={`${collectKey}:chart-temperature-profile`} />}
+          {s.id === "temperature" && <TemperatureSection track={track} cursor={cursor} onTime={onTime} collectId={`${collectKey}:chart-temperature-section`} />}
         </Fragment>
       ))}
     </div>
