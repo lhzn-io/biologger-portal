@@ -1,5 +1,5 @@
 #!/bin/bash
-# The daily run on the fleet host (launchd: deploy/launchd/io.lhzn.biologger-portal-daily.plist).
+# The daily run on the hub host (launchd: deploy/launchd/io.lhzn.biologger-portal-daily.plist).
 #
 # 1. Scans the datasets folder in the hub container, so files copied in by rsync reach the catalog, and copies
 #    new rows of the live viewer's visit log into the catalog.

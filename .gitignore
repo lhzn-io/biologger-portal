@@ -24,7 +24,7 @@ docs/_build/
 .idea/
 .DS_Store
 
-# Ephemeral planning files belong in whoi-mpg-uplift-agent-lab/docs/planning/biologger-portal/
+# Ephemeral planning files are kept outside this repository.
 task.md
 implementation_plan.md
 walkthrough.md

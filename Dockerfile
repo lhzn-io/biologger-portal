@@ -1,7 +1,7 @@
 # biologger-portal: one image with the built web app and the FastAPI server.
 #
 #   docker build -t biologger-portal .
-#   docker run --rm -p 127.0.0.1:8797:8797 -v /Users/lhzn/Projects/whoi-mpg/datasets:/data biologger-portal
+#   docker run --rm -p 127.0.0.1:8797:8797 -v /path/to/datasets:/data biologger-portal
 #
 # Bind the published port to 127.0.0.1: in production the only way in is the Cloudflare Tunnel.
 

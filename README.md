@@ -4,7 +4,7 @@ Dataset hub and track viewer for the Woods Hole Oceanographic Institution Marine
 
 The portal runs in two forms from one codebase:
 
-- **Hub:** the full application with the catalog, file registration and validation. It runs on the lab network and the WireGuard VPN.
+- **Hub:** the full application with the catalog, file registration and validation. It runs on a private network.
 - **Published viewer:** a read-only static snapshot of the catalog and tracks, served by Cloudflare behind Cloudflare Access to the lab's allow-list.
 
 The prototype that preceded this rebuild is preserved at the tag `prototype-v0`.
@@ -17,7 +17,7 @@ The prototype that preceded this rebuild is preserved at the tag `prototype-v0`.
   - The Files grid shows which data products exist for each deployment (standard, derived, raw, media, tracks), with counts and sizes.
 - **Validation:** checks each tag data file by reading it: sample rates per channel, gaps, units, time zones, and the deployment window. A file that cannot be read fails with the reason; no result is ever filled in.
 - **Registration (hub only):** upload a file to a deployment, create a deployment, or import a metadata sheet. Large files are better copied to the host with rsync and picked up by a scan.
-- **Simulation runs (hub only):** queue [biologger-sim](https://github.com/lhzn-io/biologger-sim) runs for one deployment or a batch, from a run profile per tag type. Runners on the fleet hosts claim the jobs and send back track bundles, which the hub checks against the config it stored before indexing them.
+- **Simulation runs (hub only):** queue [biologger-sim](https://github.com/lhzn-io/biologger-sim) runs for one deployment or a batch, from a run profile per tag type. Runners claim the jobs and send back track bundles, which the hub checks against the config it stored before indexing them.
 - **Agent API (hub only):** scripts drive the hub as named editors through the tunnel, each with its own Cloudflare Access service token: queue runs, wait on them, and use the rest of the API listed at `/api/docs`.
 - **Track viewer:** each deployment's track as reconstructed by [biologger-sim](https://github.com/lhzn-io/biologger-sim), drawn in 3D over fused bathymetry from topobathykit.
   - The animal is drawn with a model of its species, posed by pitch and roll.
@@ -99,9 +99,9 @@ cd deploy/cloudflare/worker && ../../../web/node_modules/.bin/tsc -p tsconfig.js
 
 ## Deployment
 
-Both forms run from the fleet host that holds the datasets folder:
+Both forms run from the host that holds the datasets folder:
 
-- **Hub:** the container from `deploy/compose.yaml`, at `http://garnet.internal:8797` on the lab network and the VPN. Read there, it is anonymous and read-only; editors and agent scripts sign in through the Cloudflare Tunnel at `https://whoi-mpg-hub.lhzn.io`, behind Cloudflare Access. Its settings, including the Access service token that reads the visit log, live outside the repository in `~/.config/biologger-portal/portal.env`.
+- **Hub:** the container from `deploy/compose.yaml`, on port 8797 of the private network. Read there, it is anonymous and read-only; editors and agent scripts sign in through the Cloudflare Tunnel at `https://whoi-mpg-hub.lhzn.io`, behind Cloudflare Access. Its settings, including the Access service token that reads the visit log, live outside the repository in `~/.config/biologger-portal/portal.env`.
 - **Published viewer:** `https://whoi-mpg.lhzn.io`, deployed by `deploy/cloudflare/publish.sh`. The script refuses to deploy unless Cloudflare Access already protects the host. `deploy/daily.sh` scans, pulls the visit log, and republishes when the snapshot or the commit has changed.
 
 ```bash
@@ -111,7 +111,7 @@ deploy/hub.sh
 `deploy/hub.sh` packs the licensed animal models for the build, as the publish step does, then builds and starts
 the container. A plain `docker compose -f deploy/compose.yaml up -d --build` draws a plain marker instead.
 
-Simulation runners run beside the hub on garnet (launchd) and on other fleet hosts; their setup is in the same guide.
+Simulation runners run beside the hub (launchd) and on other hosts; their setup is in the same guide.
 
 Setup, the daily run and known limits are in [`docs/src/deploy.rst`](docs/src/deploy.rst).
 
