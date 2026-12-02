@@ -127,6 +127,8 @@ export function describeMethods(track: Track, fields: Record<string, string> = {
   const start = m.fixes.find((f) => f.kind === "start");
   const end = m.fixes.find((f) => f.kind === "end");
   const recordEnd = m.t0 + (m.count - 1) / m.rate_hz;
+  /** Seconds between the release fix and the record's first sample, when large enough to flag. */
+  let lateStart: number | null = null;
 
   steps.push({
     label: "Record",
@@ -137,12 +139,7 @@ export function describeMethods(track: Track, fields: Record<string, string> = {
     guide: GUIDE.timing,
   });
   if (start && m.t0 - start.t > GAP_CAUTION_S) {
-    timing.push({
-      text:
-        `The tag's record starts ${gap(m.t0 - start.t)} after the release fix. The track begins at the release ` +
-        `position at the record's first sample, so the animal's movement before then is missing from it.`,
-      guide: GUIDE.timing,
-    });
+    lateStart = m.t0 - start.t;
   }
   const located = sheetUtc(fields.time_location_utc);
   if (end && located != null && Math.abs(located - end.t) > GAP_CAUTION_S) {
@@ -230,7 +227,8 @@ export function describeMethods(track: Track, fields: Record<string, string> = {
         text:
           `Pinning had to turn the track ${Math.abs(rot).toFixed(0)}°: the dead-reckoned headings point well away from ` +
           `where the animal went. The track keeps the dead-reckoned shape between the fixes, so positions between ` +
-          `them are unreliable.`,
+          `them are unreliable.` +
+          (lateStart != null ? ` Part of the turn may instead come from the record's late start (below).` : ""),
         guide: GUIDE.pinning,
       });
     }
@@ -252,6 +250,32 @@ export function describeMethods(track: Track, fields: Record<string, string> = {
     steps.push({ label: "Placement", text: placement });
   }
 
+  if (lateStart != null) {
+    const reach = speedMS != null ? ` (at the assumed ${speedMS} m/s it could have gone up to ${km(speedMS * lateStart)})` : "";
+    const head =
+      `The tag's record starts ${gap(lateStart)} after the release fix, and no sensor data covers that time. `;
+    let text: string;
+    if (placement === "fix_pinned") {
+      text =
+        head +
+        `Dead reckoning starts from the release position at the record's first sample, as if the animal had stayed ` +
+        `there${reach}. Pinning then turns and scales the whole track about the release point to end on the end fix, ` +
+        `so the unrecorded movement is folded into that turn and scale, and the track's start is not where the ` +
+        `animal was when the record began.`;
+    } else if (placement === "dead_reckoning") {
+      text =
+        head +
+        `Dead reckoning starts from the release position at the record's first sample, as if the animal had stayed ` +
+        `there${reach}, so the whole track is offset by wherever the animal went in that time, and its miss at the ` +
+        `end fix includes that offset.`;
+    } else {
+      text =
+        head +
+        `The track begins at the release position at the record's first sample, so the animal's movement before ` +
+        `then is missing from it.`;
+    }
+    timing.unshift({ text, guide: GUIDE.timing });
+  }
   cautions.push(...timing);
   // Notes written into the run at export (biologger-sim provenance.notes), shown as they are.
   for (const note of m.provenance.notes ?? []) {

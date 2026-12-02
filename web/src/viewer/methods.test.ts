@@ -123,6 +123,9 @@ describe("methods section", () => {
       }),
     );
     expect(x.cautions.map((c) => c.guide)).toEqual([GUIDE.pinning, GUIDE.timing]);
+    expect(x.cautions[0]!.text).toContain("Part of the turn may instead come from the record's late start");
+    expect(x.cautions[1]!.text).toContain("could have gone up to 206 km");
+    expect(x.cautions[1]!.text).toContain("the unrecorded movement is folded into that turn and scale");
     expect(x.steps.find((s) => s.label === "Placement")!.guide).toBe(GUIDE.pinning);
   });
 

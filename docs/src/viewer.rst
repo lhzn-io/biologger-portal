@@ -170,9 +170,14 @@ Release and end-fix timing
 ~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 The release fix is where and when the animal was let go; the end fix is the position after the tag
-came off (a satellite fix of the floating package). When the tag's record starts after release, the
-track starts at the release position at the record's first sample, so the movement in between is
-missing. When the end position was fixed some time after the record ends, the package drifted in
+came off (a satellite fix of the floating package). When the tag's record starts after release, no
+sensor data covers the time in between. Dead reckoning starts from the release position at the
+record's first sample, as if the animal had stayed at the release point until then. An unpinned track
+is then offset by wherever the animal went in that time, and its miss at the end fix includes that
+offset. A pinned track is turned and scaled about the release point to reach the end fix, so the
+unrecorded movement is folded into the turn and the scale: on such a run a large turn may come partly
+from the missing start rather than from the headings, and the track's start is not where the animal
+was when the record began. When the end position was fixed some time after the record ends, the package drifted in
 between, and pinning folds that drift into the track.
 
 Tags without a magnetometer

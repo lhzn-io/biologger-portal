@@ -18,6 +18,13 @@ each release is tagged in the repository
   the extra points pushed the end of the line past the count the view drew first, and the last part of
   the track was not drawn: on WHOI.002_20260626's pinned track, about 40 hours after a cursor on July 3.
   A reload sometimes hid it. The line is now drawn whole at every distance.
+- **A late record start, explained.** When the tag's record starts well after the release fix, the
+  caution now says how the run handles the unrecorded time: dead reckoning starts from the release
+  position as if the animal had stayed there, with how far it could have gone at the assumed speed, and
+  pinning folds that movement into its turn and scale. A large pinning turn on such a run notes that part
+  of it may come from the late start. On WHOI.002_20260626 the record starts 57 h after release; at 1 m/s
+  the animal could have gone up to 206 km in that time. The guide's "Release and end-fix timing" says the
+  same.
 
 .. _v0.4.7:
 
