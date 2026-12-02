@@ -41,6 +41,7 @@ export default function StudioStrip({
   dem,
   cursor,
   onCursor,
+  moments = [],
   right,
 }: {
   track: Track;
@@ -48,6 +49,8 @@ export default function StudioStrip({
   dem: Dem | null;
   cursor: number;
   onCursor: (i: number) => void;
+  /** Saved moments of this deployment: marked along the top; a click moves the cursor to one. */
+  moments?: { id: string; t: number; title: string; own: boolean }[];
   /** CSS px kept clear on the right, for the physics inspector. */
   right: number;
 }) {
@@ -115,6 +118,11 @@ export default function StudioStrip({
   }, [track, width]);
   const fixes = track.manifest.fixes.map((f) => ({ kind: f.kind, x: (indexAt(track, f.t) / Math.max(1, track.count - 1)) * width }));
   const x = (cursor / Math.max(1, track.count - 1)) * width;
+  const t0 = timeOf(track, 0);
+  const t1 = timeOf(track, track.count - 1);
+  const marks = moments
+    .filter((m) => m.t >= t0 && m.t <= t1)
+    .map((m) => ({ ...m, i: indexAt(track, m.t), x: (indexAt(track, m.t) / Math.max(1, track.count - 1)) * width }));
 
   const seekAt = (clientX: number) => {
     const r = box.current!.getBoundingClientRect();
@@ -195,6 +203,22 @@ export default function StudioStrip({
                 {f.kind} fix
               </text>
             </g>
+          ))}
+          {marks.map((m) => (
+            <path
+              key={m.id}
+              d={`M${m.x - 5},0L${m.x + 5},0L${m.x},8Z`}
+              fill={m.own ? "#a5b4fc" : "#f9a8d4"}
+              stroke="#0b1220"
+              strokeWidth={0.5}
+              className="cursor-pointer"
+              onPointerDown={(e) => {
+                e.stopPropagation();
+                onCursor(m.i);
+              }}
+            >
+              <title>{`${m.title}${m.own ? "" : " (shared with you)"}`}</title>
+            </path>
           ))}
           <line x1={x} x2={x} y1={0} y2={HEIGHT} stroke="#facc15" strokeWidth={1.5} />
         </svg>
