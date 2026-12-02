@@ -8,6 +8,29 @@ viewer, the top right shows the snapshot time instead; hover over it to see the 
 each release is tagged in the repository
 (`releases on GitHub <https://github.com/lhzn-io/biologger-portal/releases>`_).
 
+.. _v0.4.7:
+
+0.4.7 (2026-12-01)
+------------------
+
+- **Saved moments.** On the published viewer, a track page can save the moment at the cursor (the
+  view, the time and the camera) with a title and a note. Moments are kept per person behind the same
+  Access sign-in and are private until shared with named people or everyone with access. The Moments
+  page lists your own and those shared with you; the studio timeline marks them; an email button
+  drafts a message with the readout and the link. See :doc:`viewer` ("Saved moments").
+- **biologger-sim's documentation** is its own site, ``https://biologger-sim.docs.lhzn.io/``, behind
+  the same sign-in; the header's *Sim docs* link goes there, and old ``/docs/sim/`` links redirect.
+- **How this track was made, continued.** Each caution and each step now links to the guide's account
+  of its method (new sections: heading and package moves, speed through the water, pinning to the end
+  fix, release and end-fix timing). For a run whose package moved on the animal, the heading step lists
+  each mount with its start time and angles.
+- **WHOI.002_20260626** shows its two-mount runs: the record is split where the package moved on
+  2026-07-03 and each mount is fitted on its own (biologger-sim c8a2604). Its pinned track still has
+  to be turned 180 degrees to reach the end fix, which its cautions say. Not yet reviewed.
+- **Safer updates.** While a new version spreads, a browser could be sent the start page in place of
+  one of its script files and keep it, leaving blank pages. Such a request now gets a not-found that
+  is never cached, and a page whose script fails to load reloads once.
+
 .. _v0.4.6:
 
 0.4.6 (2026-12-01)
