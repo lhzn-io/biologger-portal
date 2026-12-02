@@ -1,6 +1,7 @@
 /**
  * The published viewer's Worker. Static files are served by Workers static assets without running this code;
- * only /api/* comes here (wrangler.toml run_worker_first):
+ * only /api/* and /assets/* come here (wrangler.toml run_worker_first). /assets/* is passed to the static assets,
+ * except that a file the upload does not hold is an uncached 404 instead of the app's start page (assets.ts).
  *
  *   POST /api/visit         a page view or action beacon from the viewer, logged with the visitor's Access email
  *   GET  /api/admin/visits  the log, for the hub; behind its own Access application (service token only)
@@ -11,6 +12,7 @@
  *
  * The daily cron deletes visit rows older than RETENTION_DAYS; moments stay until their owner deletes them.
  */
+import { guardAsset } from "./assets";
 import { canSee, EVERYONE, isoSeconds, MAX_MOMENT_BODY, momentId, parseCreate, parseEdit, type MomentRow } from "./moments";
 import { MAX_BODY, parseVisit, RETENTION_DAYS, retentionCutoff, verifyAccessToken, type AccessCerts } from "./visits";
 
@@ -196,7 +198,8 @@ export default {
     if (pathname === "/api/admin/visits") return request.method === "GET" ? readVisits(request, env) : new Response(null, { status: 405 });
     if (pathname === "/api/moments" || pathname.startsWith("/api/moments/")) return moments(request, env, pathname);
     if (pathname.startsWith("/api/")) return new Response(null, { status: 404 });
-    return env.ASSETS.fetch(request);
+    const served = await env.ASSETS.fetch(request);
+    return guardAsset(pathname, served);
   },
 
   async scheduled(_event: unknown, env: Env): Promise<void> {

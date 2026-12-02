@@ -1,6 +1,7 @@
 # The published viewer: the web app (built with VITE_PUBLISHED=1) plus the snapshot under /data/v1/, served as
 # Workers static assets; Cloudflare Access in front of the custom domain decides who reads. Worker code
-# (worker/index.ts) runs only for /api/*: the visit log, written by the viewer and read by the hub.
+# (worker/index.ts) runs for /api/* (the visit log and saved moments) and for /assets/*, where it turns the
+# single-page fallback for a file the upload does not hold into an uncached 404 (worker/assets.ts).
 # The Cloudflare account comes from CLOUDFLARE_ACCOUNT_ID (publish.sh reads it from ~/.config/biologger-portal/env).
 name = "whoi-mpg-portal"
 compatibility_date = "2026-10-01"
@@ -17,7 +18,7 @@ directory = "../../web/dist-published"
 # Client-side routes (/deployments/<id>, /matrix) have no file of their own: serve index.html.
 not_found_handling = "single-page-application"
 binding = "ASSETS"
-run_worker_first = ["/api/*"]
+run_worker_first = ["/api/*", "/assets/*"]
 
 # The visit log (migrations/). publish.sh applies the migrations before each deploy.
 [[d1_databases]]
