@@ -7,6 +7,7 @@ import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
 import { createVantage, type Vantage } from "../vendor/vantagekit/vantagekit-three.js";
 import { activityColor, LINE_POINTS, segmentMeans } from "./activity";
 import { CurrentArrowLayer } from "./arrowLayer";
+import { setLinePoints } from "./lineGeometry";
 import { DETAIL_HALF_S, detailWindow, keepWindow, refinedIndices, strideStep, wantDetail, type DetailWindow } from "./detail";
 import { loadAnimalModel } from "./animal";
 import { currentColor } from "./current";
@@ -622,17 +623,19 @@ export default function Scene3D({
       refine(track, st.lineStride, st.lineWin, st.cursor, st.marker.position, (win, idx) => {
         st.lineWin = win;
         st.lineIdx = idx;
-        const g = st.line.geometry as LineGeometry;
         const ca = colorArgs.current;
-        g.setPositions(linePositions(track, idx, st.exag));
-        g.setColors(lineColors(track, idx, ca.colorBy, ca.colorMax, ca.solidColor, ca.colorMin));
+        setLinePoints(
+          st.line.geometry as LineGeometry,
+          linePositions(track, idx, st.exag),
+          lineColors(track, idx, ca.colorBy, ca.colorMax, ca.solidColor, ca.colorMin),
+        );
       });
       for (const o of st.others) {
         if (!o.dot.visible) continue;
         refine(o.track, o.stride, o.win, o.at, o.dot.position, (win, idx) => {
           o.win = win;
           o.idx = idx;
-          (o.line.geometry as LineGeometry).setPositions(linePositions(o.track, idx, st.exag));
+          setLinePoints(o.line.geometry as LineGeometry, linePositions(o.track, idx, st.exag));
           if (o.dashed) o.line.computeLineDistances();
         });
       }
