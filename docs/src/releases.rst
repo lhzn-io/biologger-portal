@@ -8,6 +8,17 @@ viewer, the top right shows the snapshot time instead; hover over it to see the 
 each release is tagged in the repository
 (`releases on GitHub <https://github.com/lhzn-io/biologger-portal/releases>`_).
 
+.. _v0.4.8:
+
+0.4.8 (2026-12-02)
+------------------
+
+- **The 3D track no longer loses its end when zooming in.** Close to the animal, the 3D view draws the
+  half hour around the cursor through every sample. When a track had first been drawn from farther out,
+  the extra points pushed the end of the line past the count the view drew first, and the last part of
+  the track was not drawn: on WHOI.002_20260626's pinned track, about 40 hours after a cursor on July 3.
+  A reload sometimes hid it. The line is now drawn whole at every distance.
+
 .. _v0.4.7:
 
 0.4.7 (2026-12-01)
