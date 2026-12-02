@@ -301,6 +301,8 @@ export function describeMethods(track: Track, fields: Record<string, string> = {
     timing.unshift({ text, guide: GUIDE.timing });
   }
   cautions.push(...timing);
+  // The team's note on this deployment's methods (its methods_note field), such as fixes expected later.
+  if (fields.methods_note?.trim()) cautions.push({ text: fields.methods_note.trim(), guide: GUIDE.methods });
   // Notes written into the run at export (biologger-sim provenance.notes), shown as they are.
   for (const note of m.provenance.notes ?? []) {
     if (typeof note === "string" && note.trim()) cautions.push({ text: note.trim(), guide: GUIDE.methods });

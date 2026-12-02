@@ -29,7 +29,7 @@ const GROUPS: { title: string; fields: string[] }[] = [
       "tdr_type", "tdr_id", "jawtag_type", "jawtag_id", "radio_type", "radio_freq", "spot_type", "spot_hex", "spot_sn"],
   },
   { title: "Package", fields: ["package_placement", "package_orientation", "attachment_method"] },
-  { title: "People and notes", fields: ["deployment_team", "recovery_team", "resulting_paper(s)", "short_note", "notes", "current_link"] },
+  { title: "People and notes", fields: ["deployment_team", "recovery_team", "resulting_paper(s)", "short_note", "notes", "methods_note", "current_link"] },
 ];
 
 // People's names stay on the hub; the published snapshot leaves these out (server metadata.PERSON_FIELDS).

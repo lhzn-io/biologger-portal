@@ -170,6 +170,13 @@ describe("methods section", () => {
     expect(PACKAGE_MOVE_NOTE.test("long recovery boatside")).toBe(false);
   });
 
+  it("adds the deployment's methods note to the cautions (WHOI.002_20260626: SPOT fixes expected)", () => {
+    const note = "Positions from the deployment's SPOT satellite tag during the deployment are expected.";
+    const x = describeMethods(track(), { methods_note: `  ${note}\n` });
+    expect(x.cautions.at(-1)).toEqual({ text: note, guide: GUIDE.methods });
+    expect(describeMethods(track(), { methods_note: " " }).cautions).toEqual([]);
+  });
+
   it("does not raise the package-move caution when the run is fitted per mount", () => {
     const x = describeMethods(
       track({

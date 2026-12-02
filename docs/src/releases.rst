@@ -30,6 +30,11 @@ each release is tagged in the repository
   the headings after each move are off by the change, and pinning's single turn and scale cannot undo
   an error that starts partway through. WHOI.001_20260728's pinned track (two moves noted; turned 164
   degrees, scaled by 0.60) shows it; a run split at the moves is not yet exported.
+- **A methods note per deployment.** A new deployment field, ``methods_note``, holds the team's note on
+  how the deployment's tracks were made or will be improved; its track pages show it with the cautions.
+  It is edited on the hub's deployment page and audited like the other fields. WHOI.002_20260626's says
+  that positions from its SPOT satellite tag during the deployment are expected, to tie dead reckoning
+  and pinning to more than the release and end fixes.
 
 .. _v0.4.7:
 

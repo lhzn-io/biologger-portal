@@ -126,7 +126,10 @@ sheet (:src:`web/src/viewer/methods.ts`):
   on the sheet), so drift in between is folded into the pinned track;
 - the metadata sheet's notes say the package moved on the animal, and the run fits one attachment
   angle to the whole record (no per-mount ``orientation`` step);
-- any note written into the run at export (``provenance.notes``).
+- any note written into the run at export (``provenance.notes``);
+- the deployment's ``methods_note``: the team's note on how its tracks were made or will be improved,
+  such as fixes expected but not yet in. Editors set it on the hub's deployment page (People and
+  notes); each change is recorded in the deployment's audit trail.
 
 The section shows the sheet's notes as entered. It acts on one kind: a note that the package moved
 (it looks for "package" or "tag" followed by "moved", "moving", "slipped" or "shifted"), on a run
