@@ -11,6 +11,6 @@ OUT="${PORTAL_HUB_DOCS:-$HOME/.local/share/biologger-portal/docs}"
 mkdir -p "$OUT/guide"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
-uvx --from "sphinx>=8" --with "lhzn-sphinx-theme>=0.1.1,<0.2" sphinx-build -b html -q "$HERE/../docs/src" "$tmp/guide"
+uvx --from "sphinx>=8" --with "lhzn-sphinx-theme>=0.1.1,<0.2" --with "sphinxcontrib-bibtex>=2.6" sphinx-build -b html -q "$HERE/../docs/src" "$tmp/guide"
 rsync -a --delete "$tmp/guide/" "$OUT/guide/"
 echo "guide built into $OUT/guide"

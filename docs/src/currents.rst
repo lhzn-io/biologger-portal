@@ -13,7 +13,8 @@ How the current enters a track
 ------------------------------
 
 The tag records how the animal swam: its heading, its depth and how hard it worked. It does not
-record where the water carried it. Dead reckoning adds up the swim from the start fix, one
+record where the water carried it, and dead-reckoning error grows fastest for animals in a moving
+medium :cite:p:`gunner2021b`. Dead reckoning adds up the swim from the start fix, one
 sensor sample at a time. The current correction adds up the water's drift the same way: at
 each moment, the model current at the animal's position, depth and time (read once a minute and
 interpolated between), times the time step. The current therefore changes along the track,
@@ -57,10 +58,10 @@ shape of the path and how much stretching and turning the pinning needs, but not
 track ends.
 
 Each current-corrected track names its ocean model, and the track's name carries it
-(``pin_cur_necofs``, ``pin_cur_doppio``). NECOFS (FVCOM, UMass Dartmouth) covers the Northeast
+(``pin_cur_necofs``, ``pin_cur_doppio``). NECOFS (FVCOM, UMass Dartmouth; :cite:p:`chen2003fvcom`) covers the Northeast
 shelf and resolves the shelf break with triangles about 1.5 km on a side, finer along the slope
-and the canyons. HYCOM covers the open ocean where NECOFS has none. The Rutgers DOPPIO model,
-with cells of about 7 km, is run beside NECOFS on some deployments to show how much the answer
+and the canyons. HYCOM :cite:p:`chassignet2007hycom` covers the open ocean where NECOFS has none.
+The Rutgers DOPPIO model :cite:p:`lopez2020doppio`, with cells of about 7 km, is run beside NECOFS on some deployments to show how much the answer
 depends on the model. No model is a measurement, and none resolves well a canyon only a few
 kilometers wide. Credit the model shown (NECOFS/UMASSD, DOPPIO/Rutgers, HYCOM) wherever the
 portal shows a current.

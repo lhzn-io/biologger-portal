@@ -13,6 +13,7 @@ fused bathymetry in a viewer.
    currents
    hub
    deploy
+   references
 
 Asking an AI
 ------------

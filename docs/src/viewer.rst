@@ -139,7 +139,8 @@ that explains its method, below. The Collect tray copies the section as text.
 Heading and package moves
 ~~~~~~~~~~~~~~~~~~~~~~~~~
 
-The heading comes from the tag's magnetometer, tilt-compensated with its accelerometer. To turn the
+The heading comes from the tag's magnetometer, tilt-compensated with its accelerometer
+:cite:p:`caruso2000`. To turn the
 tag's axes into the animal's, biologger-sim fits the package's position on the animal from the record:
 the attachment pitch and roll, and the tag's yaw on the animal. Runs without an ``orientation`` step
 use one position for the whole record, so when the package moved on the animal, the headings after
@@ -147,7 +148,10 @@ the move are off by the change and dead reckoning runs in the wrong direction.
 Pinning cannot repair that: it turns and scales the whole track at once, so a heading error that
 starts partway through stays in the shape between the fixes, and a large pinning turn on such a run
 comes partly from the move. Runs with an ``orientation`` step split the record at each move and fit each mount separately; the
-methods section lists the mounts with their start times and angles. A move found in the record but
+methods section lists the mounts with their start times and angles. The yaw is fitted by matching the
+tag's pitch to the depth sensor's climb rate, the attachment calibration of :cite:t:`kawatsu2010`;
+:cite:t:`cade2021` handle tag slips on whales the same way, one tag-to-animal frame per stretch of
+record. A move found in the record but
 not listed in the metadata sheet, or the reverse, is worth checking against the tag's raw
 accelerometer.
 
@@ -157,14 +161,18 @@ Speed through the water
 The tags carry no speed sensor. Dead reckoning moves the animal at an assumed constant speed through
 the water, 1.0 m/s unless the export set another. Distances along a dead-reckoned track therefore scale
 with that assumption. ODBA-scaled speed (ODBA times a factor) is available in biologger-sim but is not
-used for shared runs: a depth-rate check on six deployments gave 0.6 to 1.0 m/s, nearly independent of
-ODBA.
+used for shared runs: a depth-rate check on six deployments (forward speed from the climb rate and pitch
+on steep stretches, as :cite:t:`miller2004` measured it in sperm whales) gave 0.6 to 1.0 m/s, nearly
+independent of ODBA. ODBA follows speed in most species tested, but its slope differs between animals
+and with how the tag is calibrated and placed :cite:p:`bidder2012,garde2022`.
 
 Pinning to the end fix
 ~~~~~~~~~~~~~~~~~~~~~~
 
 Dead reckoning from the release fix drifts away from the truth, and by the end it misses the end fix,
-by tens to hundreds of kilometers over days. A pinned track (``fix_pinned``) turns the whole
+by tens to hundreds of kilometers over days :cite:p:`wilson2007`. Pinning is the one-interval case of
+the verified position correction of :cite:t:`gunner2021a`, which corrects between each pair of
+known positions. A pinned track (``fix_pinned``) turns the whole
 dead-reckoned track about the release point and scales it, so it ends exactly on the end fix. Both
 fixes are then right, and the path between them keeps the dead-reckoned shape. A small turn and a
 scale near 1 mean the headings and the assumed speed roughly agree with the fixes. A large turn (45
@@ -329,7 +337,10 @@ Tracks exported since biologger-sim f874bc4 carry the water temperature measured
 **What it is.** The tag's external temperature sensor reads the water around the animal, so the
 value is the temperature at the animal's depth at that moment, not the sea surface temperature.
 Read against depth it is a temperature profile of the water column the animal swims through:
-the steps in temperature on a dive mark the thermocline.
+the steps in temperature on a dive mark the thermocline. The same depth-temperature profiles
+locate archival-tagged fish when matched against an ocean model (:cite:t:`braun2018hmmoce`; for
+swordfish, :cite:t:`braun2019swordfish`), and, fed into a forecast model as observations, shark-borne
+profiles cut surface temperature forecast error by up to 40% :cite:p:`mcdonnell2026`.
 
 **How it is logged and carried.** The tags log temperature at their own rate and resolution, which
 the raw files show:
@@ -355,6 +366,9 @@ re-exported.
   99th percentile, widened to whole degrees and to at least 2 degrees, so a few odd values do not
   compress the rest; colors past the ends hold the end colors. Because each track gets its own
   range, a color does not mean the same temperature on two tracks; the legend gives the range.
+  Colormap guidance for oceanography and science communication favors ramps that are perceptually
+  uniform and readable with color vision deficiency :cite:p:`thyng2016cmocean,crameri2020misuse,kovesi2015colormaps,machado2009cvd`;
+  this ramp has not yet been checked against those tests.
 - *Set the middle* (under *Water temperature* in Controls): a slider in half degrees that puts the
   ramp's middle, where teal turns to yellow, at a chosen temperature. The ends stay where they are;
   each half of the ramp stretches to fit, so the track splits into water cooler and warmer than the
@@ -374,7 +388,12 @@ Thermoclines
 A track with water temperature also shows where temperature falls fastest with depth, estimated
 from the animal's own dives (:src:`web/src/viewer/thermocline.ts`). Nothing is fit to a model and
 nothing comes from outside the bundle: each descent from near the surface to depth, and each ascent
-back, records temperature at every depth it passes, like a CTD cast.
+back, records temperature at every depth it passes, like a CTD cast. Swordfish make that pass twice a
+day, near the surface at night and at several hundred meters by day
+:cite:p:`lerner2013,braun2019swordfish,willis2026`. Placing the thermocline at the steepest
+temperature fall is the maximum-slope method. :cite:t:`fiedler2010` compared it with four other
+objective methods on 200 CTD profiles and found a variable representative isotherm estimated
+thermocline depth and strength best; the portal has not adopted that method.
 
 **Method.**
 
@@ -455,6 +474,8 @@ Moonlight
 
 The viewer computes where the moon is and how much of it is lit for every sample, from the
 animal's position and the time, as it does the sun (:src:`web/src/viewer/moon.ts`).
+:cite:t:`lerner2013` relate swordfish depth to diel and lunar cycles in the western North
+Atlantic.
 
 **Definitions.**
 
@@ -503,7 +524,9 @@ Current direction
 -----------------
 
 On a track with the current correction, arrows show where the water flows
-(:src:`web/src/viewer/currentArrows.ts`):
+(:src:`web/src/viewer/currentArrows.ts`). Arrow glyphs are one of the flow displays compared in the user
+study of :cite:t:`laidlaw2005comparing`, and :cite:t:`ware2014improving` give design guidance for
+current displays:
 
 - **Along the track** in the 3D view, as fine vectors: the head sits on the track and the shaft reaches back
   toward where the water comes from. Length grows linearly with speed up to full length at 0.5 m/s, on every

@@ -6,7 +6,7 @@ project = "biologger-portal"
 author = "Long Horizon Observatory"
 copyright = "2026, Long Horizon Observatory"
 
-extensions: list[str] = ["sphinx.ext.extlinks"]
+extensions: list[str] = ["sphinx.ext.extlinks", "sphinxcontrib.bibtex"]
 exclude_patterns = ["_build"]
 html_theme = "lhzn"
 html_title = "biologger-portal user guide"
@@ -33,3 +33,8 @@ extlinks = {
         "%s",
     ),
 }
+
+# References (docs/src/references.bib, listed on references.rst). Citations read author-year.
+bibtex_bibfiles = ["references.bib"]
+bibtex_reference_style = "author_year"
+bibtex_default_style = "alpha"
