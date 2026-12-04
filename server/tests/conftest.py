@@ -198,6 +198,33 @@ def write_track(folder: Path, dep: str, run: str, schema: str = "track-bundle-v1
     (folder / "track.geojson").write_text('{"type": "Feature"}')
 
 
+def write_field(folder: Path) -> dict[str, bytes]:
+    """Adds a small current-field-v1 (a mesh and one day file) to the bundle in `folder`; returns its files
+    by their path in the bundle."""
+    cf = folder / "current_field"
+    cf.mkdir()
+    files = {"mesh.bin": bytes(range(48)), "20250101.bin": bytes(range(64))}
+    for name, data in files.items():
+        (cf / name).write_bytes(data)
+    field = {
+        "schema": "current-field-v1",
+        "layers": 2,
+        "mesh": {"file": "mesh.bin", "nodes": 3, "triangles": 1},
+        "hours": [
+            {"t": T0, "file": "20250101.bin", "offset": 0, "elements": 1, "nodes": 3, "k0": 0, "k1": 2}
+        ],
+        "files": [
+            {"file": name, "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+            for name, data in files.items()
+        ],
+    }
+    (cf / "field.json").write_text(json.dumps(field))
+    meta = json.loads((folder / "track.json").read_text())
+    meta["current_field"] = {"file": "current_field/field.json", "schema": "current-field-v1"}
+    (folder / "track.json").write_text(json.dumps(meta))
+    return {f"current_field/{p.name}": p.read_bytes() for p in sorted(cf.iterdir())}
+
+
 @pytest.fixture
 def datasets(tmp_path: Path) -> Path:
     root = tmp_path / "datasets"

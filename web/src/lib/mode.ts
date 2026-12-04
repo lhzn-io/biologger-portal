@@ -19,6 +19,7 @@ const RULES: [RegExp, (m: RegExpExecArray) => string][] = [
   [/^\/api\/terrain\/overview$/, () => `${DATA}/terrain/overview/terrain.json`],
   [/^\/tracks\/([^/]+)\/([^/]+)\/(track\.(?:json|f32|geojson))$/, (m) => `${DATA}/tracks/${m[1]}/${m[2]}/${m[3]}`],
   [/^\/tracks\/([^/]+)\/([^/]+)\/samples\/([\w-]+\.f32)$/, (m) => `${DATA}/tracks/${m[1]}/${m[2]}/samples/${m[3]}`],
+  [/^\/tracks\/([^/]+)\/([^/]+)\/current_field\/([\w-]+\.(?:json|bin))$/, (m) => `${DATA}/tracks/${m[1]}/${m[2]}/current_field/${m[3]}`],
 ];
 
 /** The snapshot file holding what a hub path returns, or null when the snapshot has no equivalent. */

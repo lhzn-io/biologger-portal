@@ -26,6 +26,8 @@ export interface TrackManifest {
   count: number;
   /** Column order (v2: within each chunk); v1 gives each column's byte offset in track.f32. */
   columns: { name: string; unit?: string; offset_bytes?: number }[];
+  /** The ocean model's own cells around the track (current-field-v1), or null/absent when none was written. */
+  current_field?: { file: string; schema: string } | null;
   /** track-bundle-v2: the samples in files of one UTC day (or a part of one), each with its own t0. */
   data?: { chunks?: TrackChunk[] };
   bounds: { lat: [number, number]; lon: [number, number]; depth_m: [number, number] };

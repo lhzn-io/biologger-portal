@@ -11,7 +11,8 @@ whose heartbeat stops for ``STALE_AFTER_S`` goes back to the queue (``reap``), u
 thread is needed.
 
 A finished bundle is checked against its job before it lands in ``<deployment>/tracks/<run_id>/``:
-its schema, deployment and data size, and its config. biologger-sim hashes the configuration it
+its schema, deployment and data size, its current field (when it has one: every file field.json
+lists, with its size and SHA-256), and its config. biologger-sim hashes the configuration it
 resolved for the run (``pipeline-runs/<run>/config.yaml``: the job's config with every default
 filled in), so the runner sends that file with the bundle; ``config_sha256`` must be its hash, and
 every setting in the job's config that the resolved config has must hold the same value there
@@ -31,7 +32,7 @@ from typing import Any
 
 import yaml
 
-from .bundle import SCHEMAS, BundleDataError, check_data, data_files
+from .bundle import SCHEMAS, BundleDataError, check_data, check_field, data_files, field_files
 from .db import Catalog, utcnow
 
 BACKENDS = ("any", "warp", "mlx", "cpu")
@@ -232,6 +233,7 @@ def check_bundle(job: dict[str, Any], staged: Path) -> dict[str, Any]:
         )
     try:
         check_data(meta, staged)
+        check_field(meta, staged)
     except BundleDataError as exc:
         raise BundleError(str(exc)) from exc
     resolved = (staged / "config.yaml").read_bytes()
@@ -294,7 +296,7 @@ def land_bundle(catalog: Catalog, root: Path, portal_dir: Path, job: dict[str, A
     if target.exists():
         raise BundleError(f"{job['deployment_id']}/tracks/{run_id} already exists")
     target.parent.mkdir(parents=True, exist_ok=True)
-    keep = set(BUNDLE_FILES) | set(data_files(meta))
+    keep = set(BUNDLE_FILES) | set(data_files(meta)) | set(field_files(meta, staged))
     for path in sorted(staged.rglob("*"), reverse=True):  # files before the folders that hold them
         rel = path.relative_to(staged).as_posix()
         if path.is_file() and rel not in keep:

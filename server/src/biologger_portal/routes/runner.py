@@ -5,7 +5,8 @@
 
 Each runner has a bearer token; the hub keeps only its SHA-256, as ``name:hexdigest`` entries in
 ``PORTAL_RUNNER_TOKENS``. A bundle is track.json, track.f32, track.geojson and the run's resolved
-config.yaml (see sim_jobs.check_bundle). A runner may read and update only the job it holds: once a job is
+config.yaml, with v2's samples/ day chunks and the current_field/ files when the run wrote them (see
+sim_jobs.check_bundle). A runner may read and update only the job it holds: once a job is
 canceled, requeued or finished, its calls get 409 and it should stop.
 """
 
@@ -19,7 +20,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import FileResponse, PlainTextResponse
 from pydantic import BaseModel, Field
 
-from ..bundle import CHUNK_NAME
+from ..bundle import CHUNK_NAME, FIELD_DIR, FIELD_NAME
 from ..db import Catalog
 from ..scanner import scan
 from ..sim_config import input_name
@@ -158,6 +159,19 @@ async def put_bundle_chunk(job_id: int, name: str, request: Request, runner: Run
     folder = staging_dir(request.app.state.settings.portal_dir, job_id) / "samples"
     received = await _receive(request, folder, name)
     return {**received, "name": f"samples/{name}"}
+
+
+@router.put("/jobs/{job_id}/bundle/current_field/{name}")
+async def put_bundle_field(job_id: int, name: str, request: Request, runner: Runner) -> dict[str, Any]:
+    """A file of the model's own cells around the track (current_field/: field.json, mesh.bin, day files)."""
+    if not FIELD_NAME.match(name):
+        raise HTTPException(
+            status_code=422, detail="current-field files are current_field/<name>.json or .bin"
+        )
+    held(request, job_id, runner)
+    folder = staging_dir(request.app.state.settings.portal_dir, job_id) / FIELD_DIR
+    received = await _receive(request, folder, name)
+    return {**received, "name": f"{FIELD_DIR}/{name}"}
 
 
 async def _receive(request: Request, folder: Path, name: str) -> dict[str, Any]:

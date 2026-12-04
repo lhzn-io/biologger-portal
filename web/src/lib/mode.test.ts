@@ -19,6 +19,9 @@ describe("snapshotPath", () => {
       "/data/v1/tracks/WHOI.002_20260626/run-2/samples/2026-06-29.f32",
     );
     expect(snapshotPath("/data/v1/terrain/overview/elevation.bin")).toBe("/data/v1/terrain/overview/elevation.bin");
+    for (const f of ["field.json", "mesh.bin", "20220812.bin"])
+      expect(snapshotPath(`/tracks/RED001/run-3/current_field/${f}`)).toBe(`/data/v1/tracks/RED001/run-3/current_field/${f}`);
+    expect(snapshotPath("/tracks/RED001/run-3/current_field/../track.json")).toBeNull();
   });
 
   it("has nothing for hub-only paths", () => {

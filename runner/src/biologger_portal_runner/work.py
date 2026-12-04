@@ -189,6 +189,10 @@ def run_job(hub: Hub, job: dict[str, Any], opts: Options) -> str:
         # track-bundle-v2 keeps the samples in day chunks (samples/<yyyy-mm-dd>.f32).
         for chunk in sorted((bundle / "samples").glob("*.f32")):
             hub.upload(jid, chunk, name=f"samples/{chunk.name}")
+        # The ocean model's own cells around the track, when the run wrote them (current_field/).
+        for path in sorted((bundle / "current_field").glob("*")):
+            if path.is_file():
+                hub.upload(jid, path, name=f"current_field/{path.name}")
         landed = hub.finish(jid, tail_text)
         log.info("job %s: landed as %s", jid, landed.get("run_id"))
     except JobLost:

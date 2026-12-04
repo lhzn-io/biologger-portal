@@ -4,7 +4,7 @@
  * 1 Hz sample nearest the pointer along the segment it hit.
  */
 import * as THREE from "three";
-import { modelPhrase, upText } from "./current";
+import { modelPhrase, towardDeg, upText } from "./current";
 import type { CurrentArrow } from "./currentArrows";
 import type { Dem } from "./dem";
 import { accelDigits, accelUnit, fmt, moonText, readoutAt } from "./readout";
@@ -118,6 +118,24 @@ export function duration(s: number): string {
   if (s < 120) return `${Math.round(s)} s`;
   if (s < 7200) return `${Math.round(s / 60)} min`;
   return `${(s / 3600).toFixed(1)} h`;
+}
+
+/** What the tooltip for a streamline needs: the track sample it was seeded at, the depth, and the current there. */
+export interface StreamlineSeed {
+  i: number;
+  depth: number;
+  east: number;
+  north: number;
+  speed: number;
+}
+
+/** The tooltip for one streamline: where it was seeded and the model's current there, from its own cells. */
+export function streamlineLines(track: Track, l: StreamlineSeed, label: string): string[] {
+  return [
+    `current streamline at ${fmt(l.depth, 0)} m, traced on the model's cells`,
+    `${utc(track, l.i)} UTC`,
+    `${fmt(l.speed, 2)} m/s toward ${fmt(towardDeg(l.east, l.north), 0)} deg at the track (${label})`,
+  ];
 }
 
 /** The tooltip for one current arrow: the stretch of track it averages, from its start time. */

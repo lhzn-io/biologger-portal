@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 import yaml
-from conftest import write_track
+from conftest import write_field, write_track
 from fastapi.testclient import TestClient
 
 from biologger_portal.sim_jobs import MAX_ATTEMPTS, STALE_AFTER_S, claim, reap
@@ -254,3 +254,40 @@ def test_a_v2_run_with_a_damaged_chunk_is_refused(hub: TestClient, tmp_path: Pat
     upload(hub, jid, {**files, "samples/2025-01-01.f32": bytes(chunk)})
     r = hub.post(f"/api/runner/jobs/{jid}/finish", json={}, headers=AUTH)
     assert r.status_code == 422 and "SHA-256" in r.text
+
+
+def test_a_run_lands_with_its_current_field(hub: TestClient, tmp_path: Path) -> None:
+    new_job(hub)
+    jid = hub.post("/api/runner/claim", json={"backends": ["cpu"]}, headers=AUTH).json()["id"]
+    full = hub.get(f"/api/sim/jobs/{jid}").json()
+    run = "20261203-120000_cur"
+    files = bundle(tmp_path, full, run)
+    field = write_field(tmp_path / "out" / run)
+    files["track.json"] = (tmp_path / "out" / run / "track.json").read_bytes()
+    upload(hub, jid, {**files, **field})
+    bad = hub.put(f"/api/runner/jobs/{jid}/bundle/current_field/notes.txt", content=b"x", headers=AUTH)
+    assert bad.status_code == 422
+    done = hub.post(f"/api/runner/jobs/{jid}/finish", json={}, headers=AUTH)
+    assert done.status_code == 200, done.text
+    landed = hub.app.state.settings.datasets_root / DEP / "tracks" / run  # type: ignore[attr-defined]
+    assert {p.name for p in (landed / "current_field").iterdir()} == {
+        "field.json",
+        "mesh.bin",
+        "20250101.bin",
+    }
+    assert hub.get(f"/tracks/{DEP}/{run}/current_field/mesh.bin").content == field["current_field/mesh.bin"]
+
+
+def test_a_run_with_a_damaged_current_field_is_refused(hub: TestClient, tmp_path: Path) -> None:
+    new_job(hub)
+    jid = hub.post("/api/runner/claim", json={"backends": ["cpu"]}, headers=AUTH).json()["id"]
+    full = hub.get(f"/api/sim/jobs/{jid}").json()
+    run = "20261203-120000_cur"
+    files = bundle(tmp_path, full, run)
+    field = write_field(tmp_path / "out" / run)
+    files["track.json"] = (tmp_path / "out" / run / "track.json").read_bytes()
+    del field["current_field/20250101.bin"]  # never sent
+    upload(hub, jid, {**files, **field})
+    r = hub.post(f"/api/runner/jobs/{jid}/finish", json={}, headers=AUTH)
+    assert r.status_code == 422 and "20250101.bin is missing" in r.text
+    assert hub.get(f"/api/sim/jobs/{jid}").json()["status"] == "error"

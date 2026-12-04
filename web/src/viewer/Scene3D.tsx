@@ -7,6 +7,8 @@ import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
 import { createVantage, type Vantage } from "../vendor/vantagekit/vantagekit-three.js";
 import { activityColor, LINE_POINTS, segmentMeans } from "./activity";
 import { CurrentArrowLayer } from "./arrowLayer";
+import type { CurrentField } from "./currentField";
+import { StreamlineLayer } from "./streamlineLayer";
 import { setLinePoints } from "./lineGeometry";
 import { ThermoclineLayer } from "./thermoclineLayer";
 import { DETAIL_HALF_S, detailWindow, keepWindow, refinedIndices, strideStep, wantDetail, type DetailWindow } from "./detail";
@@ -19,7 +21,8 @@ import { elevationAt, elevationColor, trackDepthColor, type Dem } from "./dem";
 import type { TrackColor } from "./link";
 import { temperatureColor } from "./temperature";
 import { EARTH_RADIUS_M, indexAt, strideIndices, type Track } from "./track";
-import { arrowLines, hoverSample, projector, sampleLines } from "./hover";
+import { arrowLines, hoverSample, projector, sampleLines, streamlineLines } from "./hover";
+import { modelPhrase } from "./current";
 import { nearestSample } from "./pick";
 import { holdViewForWheel } from "./wheel";
 
@@ -50,6 +53,8 @@ interface SceneState {
   inspector: InspectorView;
   /** The current arrows along the track, when the track has a current correction. */
   arrows: CurrentArrowLayer | null;
+  /** The streamlines on the model's own cells, once the track's current field has loaded. */
+  lines: StreamlineLayer | null;
   /** The thermocline disks under the animal, when the track has temperature. */
   thermo: ThermoclineLayer | null;
 }
@@ -139,6 +144,10 @@ export default function Scene3D({
   inspector,
   onSeek,
   currentArrows = false,
+  currentField = null,
+  streamlines = false,
+  marksMove = true,
+  lineReach = 0,
   arrowTilt = true,
   hover = true,
   thermoclines = false,
@@ -180,6 +189,14 @@ export default function Scene3D({
   onSeek?: (at: number) => void;
   /** Draw arrows along the track where the water flows (tracks with a current correction only). */
   currentArrows?: boolean;
+  /** The ocean model's own cells around the track (current-field-v1), for the streamlines. */
+  currentField?: CurrentField | null;
+  /** Draw streamlines across the track (with `currentField`). */
+  streamlines?: boolean;
+  /** The streamlines' marks move; false holds them still. */
+  marksMove?: boolean;
+  /** Model cells each half of a streamline reaches past the seed's; 0 for the usual length. */
+  lineReach?: number;
   /** Tilt the arrows with the model's vertical current, exaggerated like the depth. */
   arrowTilt?: boolean;
   /** Show a readout of the current arrow or track sample under the pointer. */
@@ -213,6 +230,10 @@ export default function Scene3D({
   useEffect(() => {
     arrowsOn.current = currentArrows;
   }, [currentArrows]);
+  const linesOn = useRef({ on: streamlines, move: marksMove, reach: lineReach });
+  useEffect(() => {
+    linesOn.current = { on: streamlines, move: marksMove, reach: lineReach };
+  }, [streamlines, marksMove, lineReach]);
   const onSeekRef = useRef(onSeek);
   useEffect(() => {
     onSeekRef.current = onSeek;
@@ -513,7 +534,7 @@ export default function Scene3D({
     let chaseAtt: { yaw: number; pitch: number } | null = null; // the attitude the chase camera last turned to
     const st: SceneState = {
       renderer, scene, camera, nav, terrain, terrainZ, line, lineIdx, lineStride: lineIdx, lineWin: null, marker, drop, exag, frame: 0,
-      trueLen: DEFAULT_LENGTH_M * S, cursor, others: otherStates, inspector: new InspectorView(el), arrows, thermo,
+      trueLen: DEFAULT_LENGTH_M * S, cursor, others: otherStates, inspector: new InspectorView(el), arrows, lines: null, thermo,
     }; // prettier-ignore
     let described = ""; // the inspector settings its corner note was last written for
     // Scene units per screen pixel at distance d from the camera.
@@ -662,6 +683,17 @@ export default function Scene3D({
         st.arrows.visible = !!arrowsOn.current;
         if (arrowsOn.current) st.arrows.update(st.exag, perPixel(camera.position.distanceTo(nav.controls.getTarget(lookAt))), tiltOn.current);
       }
+      if (st.lines) {
+        const lo = linesOn.current;
+        st.lines.visible = lo.on;
+        // The marks' clock runs on display time, playing or paused, and stops while the tab is hidden.
+        const shown = typeof document === "undefined" || !document.hidden;
+        if (lo.on) {
+          st.lines.setReach(lo.reach);
+          const size = { w: el.clientWidth || 600, h: el.clientHeight || 400 };
+          st.lines.update(st.exag, perPixel(camera.position.distanceTo(nav.controls.getTarget(lookAt))), camera, size, shown ? dt : 0, !lo.move);
+        }
+      }
       if (st.thermo) {
         const p = st.marker.position;
         st.thermo.update(thermoOn.current.on, st.cursor, p.x, p.z, st.exag, thermoOn.current.iso);
@@ -687,7 +719,9 @@ export default function Scene3D({
       const project = projector(camera, cw, ch);
       let lines: string[] | null = null;
       const arrow = arrowsOn.current && st.arrows ? st.arrows.hit(project, x, y) : null;
+      const stream = !arrow && linesOn.current.on && st.lines ? st.lines.hit(project, x, y, st.exag) : null;
       if (arrow) lines = arrowLines(track, arrow.arrow, arrow.step);
+      else if (stream) lines = streamlineLines(track, stream.line, modelPhrase(track.current?.model ?? st.lines!.model));
       else {
         const ex = st.exag;
         const at = (i: number, out: THREE.Vector3) => {
@@ -743,6 +777,21 @@ export default function Scene3D({
     // camera and redo the terrain, the track and its arrows.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [track, dem]);
+
+  // The streamlines, once the track's current field has loaded: added to the built scene, so the field's arrival
+  // does not rebuild the terrain and the track.
+  useEffect(() => {
+    const st = state.current;
+    if (!st || !currentField) return;
+    const layer = new StreamlineLayer(track, currentField, S, dem, st.lineStride);
+    st.scene.add(layer.group);
+    st.lines = layer;
+    return () => {
+      st.scene.remove(layer.group);
+      layer.dispose();
+      if (st.lines === layer) st.lines = null;
+    };
+  }, [track, dem, currentField]);
 
   // Other reconstructions (the compare page): added to the built scene and removed again when the set changes, so
   // ticking one costs its own line only, not a rebuild of the terrain, the track and its arrows.

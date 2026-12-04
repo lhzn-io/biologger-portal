@@ -61,19 +61,27 @@ const ARROW_KEY_MIN = 0.02;
 const ARROW_KEY_MAX = 3.1;
 const ARROW_TICKS = [0.02, 0.1, 0.5, 3.1];
 
-/** The current arrows' key: the standard currents ramp on its log speed scale, both tables (by seafloor). */
-function ArrowKey({ model, tilt }: { model: OceanModel; tilt: number | null }) {
+/** The current arrows' (or streamlines') key: the standard currents ramp on its log speed scale, both tables (by seafloor). */
+function ArrowKey({ model, tilt, lines = null }: { model: OceanModel; tilt: number | null; lines?: { moving: boolean; reach?: number } | null }) {
   const at = (f: number) => ARROW_KEY_MIN * (ARROW_KEY_MAX / ARROW_KEY_MIN) ** f;
   const bar = (table: "light" | "dark") =>
     `linear-gradient(to right, ${Array.from({ length: 13 }, (_, k) => `${css(currentRampColor(at(k / 12), table))} ${((k / 12) * 100).toFixed(1)}%`).join(", ")})`;
   const pos = (v: number) => (Math.log(v / ARROW_KEY_MIN) / Math.log(ARROW_KEY_MAX / ARROW_KEY_MIN)) * 100;
   return (
     <div>
-      <p className="mb-0.5">Current arrows (m/s)</p>
-      <p className="-mt-0.5 mb-0.5 opacity-80">
-        {modelPhrase(model)}; head on the track, tail upstream; full length at {LENGTH_FULL_M_S}
-        {tilt != null && `; tilted by the vertical current, x${tilt} like the depth`}
-      </p>
+      <p className="mb-0.5">{lines ? "Current lines (m/s)" : "Current arrows (m/s)"}</p>
+      {lines ? (
+        <p className="-mt-0.5 mb-0.5 opacity-80">
+          {modelPhrase(model)} on its own cells, at the animal's depth
+          {lines.reach ? `, reaching ${lines.reach} ${lines.reach === 1 ? "cell" : "cells"} each way` : ""}; marks{" "}
+          {lines.moving ? "move with the water, 1 m/s across the view in 20 s" : "held still"}
+        </p>
+      ) : (
+        <p className="-mt-0.5 mb-0.5 opacity-80">
+          {modelPhrase(model)}; head on the track, tail upstream; full length at {LENGTH_FULL_M_S}
+          {tilt != null && `; tilted by the vertical current, x${tilt} like the depth`}
+        </p>
+      )}
       <div className="h-1 rounded-t-sm" title="over shallow seafloor" style={{ background: bar("dark") }} />
       <div className="h-1 rounded-b-sm" title="over deep seafloor" style={{ background: bar("light") }} />
       <div className="relative h-3 font-mono">
@@ -101,6 +109,7 @@ export function Legend({
   activity,
   current,
   arrows,
+  lines = null,
   arrowTilt = null,
   temperature,
   temperatureMid = null,
@@ -111,6 +120,8 @@ export function Legend({
   current?: CurrentScale | null;
   /** The current arrows are drawn (the current's scale, for the model's name). */
   arrows?: CurrentScale | null;
+  /** The streamlines are drawn: the model, and whether their marks move. */
+  lines?: { model: OceanModel; moving: boolean; reach?: number } | null;
   /** The arrows tilt with the vertical current: the scene's vertical exaggeration, else null. */
   arrowTilt?: number | null;
   /** The track is colored by water temperature: its scale. */
@@ -162,6 +173,7 @@ export function Legend({
         />
       )}
       {arrows && <ArrowKey model={arrows.model} tilt={arrowTilt} />}
+      {lines && <ArrowKey model={lines.model} tilt={null} lines={lines} />}
     </div>
   );
 }

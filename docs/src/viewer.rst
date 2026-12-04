@@ -523,12 +523,36 @@ such as RED001's) record the light at the animal, which includes all of them.
 Current direction
 -----------------
 
-On a track with the current correction, arrows show where the water flows
-(:src:`web/src/viewer/currentArrows.ts`). Arrow glyphs are one of the flow displays compared in the user
-study of :cite:t:`laidlaw2005comparing`, and :cite:t:`ware2014improving` give design guidance for
-current displays:
+On a track with the current correction, the 3D view shows where the water flows, as streamlines or as arrows,
+chosen under Controls ("Current: lines / arrows / off") and kept in the page's link (``flow=lines``,
+``flow=arrows``, ``flow=off``). Arrow glyphs are one of the flow displays compared in the user study of
+:cite:t:`laidlaw2005comparing`, where displays built on streamlines did better than a regular grid of arrows at
+tracing where the flow carries a particle;
+:cite:t:`ware2014improving` give design guidance for current displays, including the moving marks used here.
 
-- **Along the track** in the 3D view, as fine vectors: the head sits on the track and the shaft reaches back
+- **Streamlines** (the default where the bundle carries the model's own cells, ``current_field/``; NECOFS runs
+  for now): light lines crossing the track, traced through the ocean model's native cells (FVCOM triangles and
+  sigma layers) at the animal's depth and the model hour of the sample they start from
+  (:src:`web/src/viewer/streamlines.ts`, :src:`web/src/viewer/currentField.ts`). Element values are averaged to
+  the triangles' corners and interpolated linearly inside each triangle, in depth between layer centers, and in
+  time between model hours. A line starts on the track at the arrows' spacing (so it crosses the track where an
+  arrow would sit) and reaches up to 0.45 of that spacing each way; it stops at the edge of the cells kept around
+  the track (3 km), below the seafloor, or where the current falls under 1 cm/s. Unlike the evenly spaced
+  streamlines of :cite:t:`jobard1997evenly`, which fill the plane, these are seeded only along the track; they are
+  faint (opacity 0.15) and colored by the speed where they cross the track. Along each line, marks with a solid head and a tapering tail sit at even travel times, as
+  particles released at a steady rate would, so they bunch where the water is slow. They move on a display clock
+  on which 1 m/s crosses the view in 20 s, whether the track is playing or paused, and stop while the tab is
+  hidden. They hold still with "Move the marks" unticked (``anim=0`` in the link) or when the system asks for
+  reduced motion. To see more of the field around the track, "Line length" lets each half of a line run on
+  through 1 or 2 of the model's cells past the one it starts in (``reach=1`` or ``reach=2`` in the link), and
+  never shorter than the usual 0.45 of the spacing. Lines that long can meet, so, as in
+  :cite:t:`jobard1997evenly`, a line is cut short where it comes within half a spacing of one already drawn, and
+  a seed that close starts none. Hover a line for the current at the track. The lines show the model's flow at one instant
+  and one depth, not where the water goes over the following hours. They come from the native cells, while the
+  applied correction (and so the arrows and the track) used forcingkit's 0.002 degree regrid of the same model;
+  the two agree to about 1 cm/s below 100 m and can differ by several cm/s nearer the surface.
+- **Arrows** (the default on tracks without the model's own cells, such as DOPPIO and HYCOM runs), along the
+  track in the 3D view, as fine vectors: the head sits on the track and the shaft reaches back
   toward where the water comes from. Length grows linearly with speed up to full length at 0.5 m/s, on every
   track alike, and never falls below about a third of full length, so weak flow still shows its direction. Each arrow
   is the vector mean of the applied current over a stretch of track distance. The arrows show at every zoom,
@@ -552,13 +576,13 @@ ramp has a table for light backgrounds and a twin for dark ones; the arrows take
 is behind them: the dark twin over shallow (pale) seafloor and on a light page, the light table over deep (dark)
 seafloor and on a dark page.
 
-The arrows are on by default on every track with the current correction, and can be turned off under Controls
-("Current arrows"); the setting is kept in the page's link. They are meant to be read against the track's ODBA
+Line colors follow the same rule. Links from before the streamlines that turned the arrows off (``arrows=0``)
+open with the current off. The current display is meant to be read against the track's ODBA
 coloring: heading into the arrows at high ODBA is swimming against the current, low ODBA with the track bending
 along them is coasting. Keep in mind that on runs whose through-water speed comes from ODBA (``odba_scaled``),
 ODBA and the corrected track are not independent; the animal's heading against the arrows is the more independent
-comparison. Like the rest of the current, the arrows show the model's current at the animal's depth, not a
-measurement.
+comparison. Like the rest of the current, the lines and arrows show the model's current at the animal's depth,
+not a measurement.
 
 Hover readout
 -------------

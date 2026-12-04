@@ -3,8 +3,9 @@
 
 """Track bundles (``track-bundle-v1`` and ``-v2`` from ``biologger-sim export-track``).
 
-``/tracks/{deployment}/{run}/track.json|track.f32|track.geojson`` and, for v2,
-``/tracks/{deployment}/{run}/samples/<yyyy-mm-dd>.f32`` serve only files of a bundle the catalog
+``/tracks/{deployment}/{run}/track.json|track.f32|track.geojson``, for v2
+``/tracks/{deployment}/{run}/samples/<yyyy-mm-dd>.f32``, and the model's own cells around the track
+``/tracks/{deployment}/{run}/current_field/<name>.json|.bin`` serve only files of a bundle the catalog
 knows, so no other path under the datasets folder is reachable.
 """
 
@@ -15,7 +16,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 from ..auth import User, require_editor, require_user
-from ..bundle import CHUNK_NAME
+from ..bundle import CHUNK_NAME, FIELD_DIR, FIELD_NAME
 from ..db import Catalog, loads, utcnow
 
 router = APIRouter(tags=["tracks"])
@@ -104,6 +105,15 @@ def bundle_chunk(dep_id: str, run_id: str, name: str, request: Request, _: Reade
     if not CHUNK_NAME.match(name):
         raise HTTPException(status_code=404)
     return _bundle_path(request, dep_id, run_id, f"samples/{name}", "application/octet-stream")
+
+
+@router.get("/tracks/{dep_id}/{run_id}/current_field/{name}", include_in_schema=False)
+def bundle_field(dep_id: str, run_id: str, name: str, request: Request, _: Reader) -> FileResponse:
+    """A file of the track's current field (current-field-v1: field.json, mesh.bin, a .bin per day)."""
+    if not FIELD_NAME.match(name):
+        raise HTTPException(status_code=404)
+    media_type = "application/json" if name.endswith(".json") else "application/octet-stream"
+    return _bundle_path(request, dep_id, run_id, f"{FIELD_DIR}/{name}", media_type)
 
 
 @router.get("/tracks/{dep_id}/{run_id}/{name}", include_in_schema=False)
