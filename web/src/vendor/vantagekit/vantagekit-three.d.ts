@@ -30,6 +30,7 @@ export declare class Vantage extends EventTarget {
   setPivot(mode: "free" | "fixed", options?: { emit?: boolean }): void;
   update(dt: number): boolean;
   setLookAt(eye: THREE.Vector3 | number[], target: THREE.Vector3 | number[], animate?: boolean): Promise<void>;
+  placePivot(point: THREE.Vector3 | number[], options?: { animate?: boolean; center?: boolean }): Promise<void>;
   fitBox(box: THREE.Box3, options?: { bearingDeg?: number; elevationDeg?: number; factor?: number; animate?: boolean }): unknown;
   saveHome(): void;
   home(animate?: boolean): void;

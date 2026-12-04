@@ -49,7 +49,9 @@ the position. In this release they are also read up to about 1 km north or south
 0.1 to 86400 and press Enter, or step with the buttons or the up and down arrow keys. The camera
 setting applies while the track plays: Chase follows from behind and turns with the animal; Orbit
 stays on the animal at the angle you set (drag, or click the view and use A and D to turn, W and S to
-tilt, Q and E to zoom).
+tilt, Q and E to zoom). When the view is not following the animal, a right-button drag turns the view
+about the point of the drawn track nearest the middle of the view, on this track or a compared one; the
+view does not jump when the drag starts. With no track in view it turns about the last orbit point.
 
 **Ocean models here.** The link under the readout opens the "Ocean models compared" page on
 longhorizon.blue in a new tab, with NECOFS and DOPPIO side by side at the cursor's hour, at the

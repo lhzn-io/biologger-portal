@@ -25,6 +25,7 @@ import { arrowLines, hoverSample, projector, sampleLines, streamlineLines } from
 import { modelPhrase } from "./current";
 import { nearestSample } from "./pick";
 import { holdViewForWheel } from "./wheel";
+import { nearestToCenter } from "./orbitPivot";
 
 /** Scene units are 100 m (vantagekit metersPerUnit), as in topobathykit's DEM viewer. */
 const S = 0.01;
@@ -465,6 +466,20 @@ export default function Scene3D({
     };
     el.addEventListener("wheel", onWheel, { capture: true, passive: true });
 
+    // Not following, a right-button drag (the orbit) turns about the drawn track point nearest the middle of the
+    // view, on this track or a compared one, rather than wherever the orbit point was left (often on the terrain,
+    // after a wheel zoom). Only the orbit point moves (vantagekit's placePivot without centering), so the view
+    // does not jump. Like the wheel's, this listener captures on the container, before camera-controls starts
+    // the drag on the canvas. With no track point in view the orbit point stays.
+    const onOrbitStart = (e: PointerEvent) => {
+      const st = state.current;
+      if (!st || e.button !== 2 || e.target !== renderer.domElement || nav.mode !== "orbit" || nav.pivot !== "free") return;
+      const lines = [linePositions(track, st.lineIdx, st.exag), ...st.others.map((o) => linePositions(o.track, o.idx, st.exag))];
+      const p = nearestToCenter(camera, lines);
+      if (p) void nav.placePivot(p, { center: false });
+    };
+    el.addEventListener("pointerdown", onOrbitStart, { capture: true });
+
     // A zoom or drag while following the animal keeps the viewer's distance and angle for later plays (approach).
     let adjusted = false;
     const onAdjust = () => {
@@ -751,6 +766,7 @@ export default function Scene3D({
       cancelAnimationFrame(st.frame);
       ro.disconnect();
       el.removeEventListener("wheel", onWheel, { capture: true });
+      el.removeEventListener("pointerdown", onOrbitStart, { capture: true });
       el.removeEventListener("wheel", onAdjust);
       el.removeEventListener("pointerdown", onAdjust);
       el.removeEventListener("dblclick", onDblClick);
