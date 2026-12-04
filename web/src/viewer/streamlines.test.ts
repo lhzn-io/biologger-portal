@@ -8,9 +8,9 @@ import {
   markHeads,
   markPhase,
   medianSpeed,
+  crossingSeeds,
   Occupancy,
   pointAt,
-  seedIndices,
   traceLine,
   travelPerDisplay,
   type Reach,
@@ -23,16 +23,28 @@ const uniform =
 
 const radii = (L: { east: Float64Array; north: Float64Array }) => Array.from(L.east, (x, q) => Math.hypot(x, L.north[q]!));
 
-describe("seedIndices", () => {
-  it("puts one seed at the middle of each stretch", () => {
-    const dist = Array.from({ length: 1000 }, (_, i) => i);
-    expect(seedIndices(dist, 100)).toEqual([50, 150, 250, 350, 450, 550, 650, 750, 850, 950]);
+describe("crossingSeeds", () => {
+  const secs = (n: number) => Array.from({ length: n }, (_, i) => i);
+
+  it("starts a line at each 25 m level a dive passes, down and back up", () => {
+    // 0 to 100 m and back at 1 m/s: levels 25, 50, 75 and 100 going down, 75, 50 and 25 coming up.
+    const depth = [...Array.from({ length: 101 }, (_, i) => i), ...Array.from({ length: 100 }, (_, i) => 99 - i)];
+    expect(crossingSeeds(secs(depth.length), depth, 25, 2, 3600)).toEqual([0, 25, 50, 75, 100, 125, 150, 175]);
   });
 
-  it("skips a last stretch shorter than half a step, and gaps", () => {
-    expect(seedIndices([0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120], 100)).toEqual([5]);
-    expect(seedIndices([0, 10, 500, 510], 100)).toEqual([1]);
-    expect(seedIndices([0, 10, 500, 510, 550, 590], 100)).toEqual([1, 4]);
+  it("counts jitter across a level once, until the depth has been 2 m from it", () => {
+    expect(crossingSeeds(secs(6), [24, 26, 24, 26, 24.5, 25.5], 25, 2, 3600)).toEqual([0, 1]);
+    // 28 m is 3 m past the level, so the next crossing, back up to 24 m, starts a line.
+    expect(crossingSeeds(secs(5), [24, 26, 24, 28, 24], 25, 2, 3600)).toEqual([0, 1, 4]);
+  });
+
+  it("starts one every fallback interval where no level is crossed", () => {
+    const n = 7201;
+    expect(crossingSeeds(secs(n), new Array(n).fill(10), 25, 2, 3600)).toEqual([0, 3600, 7200]);
+  });
+
+  it("skips samples with no depth", () => {
+    expect(crossingSeeds([0, 1, 2, 3], [20, NaN, 30, 30], 25, 2, 3600)).toEqual([0, 2]);
   });
 });
 

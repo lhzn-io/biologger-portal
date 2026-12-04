@@ -2,8 +2,8 @@
  * Streamlines across the track and the moving marks along them (lhzn-blue streamlets, after Ware, Kelley and Pilar
  * 2014): the geometry, without drawing. Positions are meters east and north of the track's origin.
  *
- * - Seeds: one per stretch of track distance, at the sample nearest the stretch's middle, at the same spacing levels
- *   as the current arrows, so a line crosses the track where an arrow would sit.
+ * - Seeds: where the track crosses a multiple of CROSS_EVERY_M of depth, so a dive leaves a column of lines, one per
+ *   level, each at the time the animal passed it; and every FALLBACK_S where it crosses none.
  * - Tracing: midpoint (RK2) steps along the flow from the seed, downstream and upstream, each half at most HALF_SHARE
  *   of the spacing so neighbors do not overlap along the track. A half stops where the field has no value (the edge
  *   of the model's cells kept for the track, or below the water column) or where the flow drops under FLOOR_M_S.
@@ -49,29 +49,53 @@ export interface StreamLine {
   stops: [Stop, Stop];
 }
 
+/** Lines start where the track crosses a multiple of this depth (m). */
+export const CROSS_EVERY_M = 25;
+/** After a level starts a line, it starts another only once the track has been this far (m) from it (depth jitter). */
+export const REARM_M = 2;
+/** Where the track crosses no level for this long (s), a line starts anyway (the mixed layer, level swimming). */
+export const FALLBACK_S = 3600;
+
 /**
- * One sample per stretch of `step` along `dist` (increasing, m along the track): the one nearest the stretch's middle.
- * Stretches without a sample are skipped, as is a last stretch shorter than half a step.
+ * The samples lines start from: the first sample at or past each crossing of a multiple of `every` m of depth, and
+ * one wherever `fallback` s pass with no line started (including the first valid sample). A level that has started
+ * a line starts another only after the depth has been at least `rearm` m from it, so sensor jitter across a level
+ * counts once. Times `t` (s) increase; samples with no depth are skipped. Indices come out increasing.
  */
-export function seedIndices(dist: ArrayLike<number>, step: number): number[] {
-  const n = dist.length;
-  if (n < 2 || !(step > 0)) return [];
+export function crossingSeeds(
+  t: ArrayLike<number>,
+  depth: ArrayLike<number>,
+  every = CROSS_EVERY_M,
+  rearm = REARM_M,
+  fallback = FALLBACK_S,
+): number[] {
   const out: number[] = [];
-  const start = dist[0]!;
-  let a = 0;
-  for (let k = 0; a < n; k++) {
-    const end = start + (k + 1) * step;
-    let b = a;
-    while (b < n && dist[b]! < end) b++;
-    if (b === a) continue;
-    const stub = b === n && out.length > 0 && dist[b - 1]! - dist[a]! < step / 2;
-    if (!stub) {
-      const mid = start + (k + 0.5) * step;
-      let i = a;
-      while (i + 1 < b && Math.abs(dist[i + 1]! - mid) <= Math.abs(dist[i]! - mid)) i++;
-      out.push(i);
+  /** Levels (as multiples of `every`) that started a line and have not yet been left by `rearm`. */
+  const held = new Set<number>();
+  let prev = NaN;
+  let lastSeed = -Infinity;
+  for (let i = 0; i < t.length; i++) {
+    const d = depth[i]!;
+    const ti = t[i]!;
+    if (!Number.isFinite(d) || !Number.isFinite(ti)) continue;
+    let seed = false;
+    if (Number.isFinite(prev)) {
+      // Levels passed or reached going down (prev < L <= d), or going up (d <= L < prev).
+      const k0 = d >= prev ? Math.floor(prev / every) + 1 : Math.ceil(d / every);
+      const k1 = d >= prev ? Math.floor(d / every) : Math.ceil(prev / every) - 1;
+      for (let k = Math.max(1, k0); k <= k1; k++) {
+        if (held.has(k)) continue;
+        held.add(k);
+        seed = true;
+      }
     }
-    a = b;
+    for (const k of held) if (Math.abs(d - k * every) >= rearm) held.delete(k);
+    if (!seed && ti - lastSeed >= fallback) seed = true;
+    if (seed) {
+      out.push(i);
+      lastSeed = ti;
+    }
+    prev = d;
   }
   return out;
 }
