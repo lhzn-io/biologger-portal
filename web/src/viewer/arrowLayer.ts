@@ -21,16 +21,16 @@ import type { Track } from "./track";
 /** A full-length arrow on screen (pixels). */
 export const ARROW_PX = 44;
 /** Neighbors are at least this many arrow lengths apart on screen before the arrows show. */
-const SPACING = 1.3;
+export const SPACING = 1.3;
 /** Barb length (pixels) and angle off the shaft. */
 const BARB_PX = 6;
 const BARB_DEG = 24;
 /** Track distances (m) the arrows can be spaced by, finest first. */
-const STEPS_M = [25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000, 10000, 20000, 25000, 50000, 100000];
+export const STEPS_M = [25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000, 10000, 20000, 25000, 50000, 100000];
 /** At most this many arrows at the finest spacing (the whole track; most are off screen when zoomed that close). */
-const MAX_FINE = 3000;
+export const MAX_FINE = 3000;
 /** Seafloor deeper than this (m) is drawn dark, so arrows over it take the ramp's light table. */
-const DEEP_M = 1500;
+export const DEEP_M = 1500;
 
 const D2R = Math.PI / 180;
 

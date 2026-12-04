@@ -1,12 +1,18 @@
 import { useState } from "react";
 import type { DepthScale } from "./dem";
 import type { InspectorFrame } from "./inspector";
-import type { ChartPick, TrackColor } from "./link";
+import type { ChartPick, CurrentDisplay, TrackColor } from "./link";
 
 const PICKS: { value: ChartPick; label: string; note: string }[] = [
   { value: "lock", label: "Lock the view", note: "only the cursor moves" },
   { value: "look", label: "Turn to the animal", note: "the camera stays put and faces it" },
   { value: "center", label: "Center on the animal", note: "the camera moves, keeping its distance and angle" },
+];
+
+const CURRENT_OPTIONS: { value: CurrentDisplay; label: string }[] = [
+  { value: "lines", label: "lines" },
+  { value: "arrows", label: "arrows" },
+  { value: "off", label: "off" },
 ];
 
 const btn = "rounded border border-line bg-panel/90 px-2 py-0.5 text-muted hover:text-ink";
@@ -45,8 +51,12 @@ export default function SceneControls({
   onInspector,
   inspectorScale,
   onInspectorScale,
-  arrows,
-  onArrows,
+  display,
+  onDisplay,
+  hasField,
+  anim,
+  onAnim,
+  reducedMotion,
   tilt,
   onTilt,
   hasVertical,
@@ -94,9 +104,15 @@ export default function SceneControls({
   /** Body lengths per 1 m/s in the inspector. */
   inspectorScale: number;
   onInspectorScale: (scale: number) => void;
-  /** Current arrows along the track are shown. */
-  arrows: boolean;
-  onArrows: (on: boolean) => void;
+  /** How the current is shown: streamlines, arrows or not at all. */
+  display: CurrentDisplay;
+  onDisplay: (d: CurrentDisplay) => void;
+  /** The track bundle has the model's own cells around the track (for the streamlines). */
+  hasField: boolean;
+  /** The streamlines' marks move; the system asks for reduced motion (then they hold still). */
+  anim: boolean;
+  onAnim: (on: boolean) => void;
+  reducedMotion: boolean;
   /** The arrows tilt with the vertical current. */
   tilt: boolean;
   onTilt: (on: boolean) => void;
@@ -254,18 +270,43 @@ export default function SceneControls({
                 )}
               </div>
             )}
-            <label className={`flex items-start gap-2 ${hasCurrent ? "" : "opacity-50"}`}>
-              <input type="checkbox" className="mt-0.5" disabled={!hasCurrent} checked={arrows && hasCurrent} onChange={(e) => onArrows(e.target.checked)} />
-              <span>
-                Current arrows
-                <span className="block opacity-80">{hasCurrent ? "where the water flows; longer is faster" : "no current correction in this track"}</span>
-              </span>
-            </label>
-            <label className={`ml-5 flex items-start gap-2 ${arrows && hasVertical ? "" : "opacity-50"}`}>
+            <div role="radiogroup" aria-label="Current" className={`flex items-center gap-2 ${hasCurrent || hasField ? "" : "opacity-50"}`}>
+              <span>Current:</span>
+              {CURRENT_OPTIONS.map((o) => {
+                const off = o.value === "lines" ? !hasField : o.value === "arrows" ? !hasCurrent : false;
+                return (
+                  <label key={o.value} className={`flex items-center gap-1 ${off ? "opacity-50" : ""}`}>
+                    <input type="radio" name="current-display" disabled={off} checked={display === o.value && !off} onChange={() => onDisplay(o.value)} />
+                    {o.label}
+                  </label>
+                );
+              })}
+            </div>
+            <p className="-mt-0.5 opacity-80">
+              {display === "lines" && hasField
+                ? "streamlines on the model's own cells at the animal's depth"
+                : display === "arrows" && hasCurrent
+                  ? "where the water flows; longer is faster"
+                  : hasCurrent || hasField
+                    ? "not drawn"
+                    : "no current correction in this track"}
+            </p>
+            {display === "lines" && hasField && (
+              <label className={`ml-5 flex items-start gap-2 ${reducedMotion ? "opacity-50" : ""}`}>
+                <input type="checkbox" className="mt-0.5" disabled={reducedMotion} checked={anim && !reducedMotion} onChange={(e) => onAnim(e.target.checked)} />
+                <span>
+                  Move the marks
+                  <span className="block opacity-80">
+                    {reducedMotion ? "held still: your system asks for reduced motion" : "with the water, 1 m/s across the view in 20 s, also while paused"}
+                  </span>
+                </span>
+              </label>
+            )}
+            <label className={`ml-5 flex items-start gap-2 ${display === "arrows" && hasVertical ? "" : "opacity-50"}`}>
               <input
                 type="checkbox"
                 className="mt-0.5"
-                disabled={!arrows || !hasVertical}
+                disabled={display !== "arrows" || !hasVertical}
                 checked={tilt && hasVertical}
                 onChange={(e) => onTilt(e.target.checked)}
               />
@@ -289,7 +330,7 @@ export default function SceneControls({
               <input type="checkbox" className="mt-0.5" checked={hover} onChange={(e) => onHover(e.target.checked)} />
               <span>
                 Hover readout
-                <span className="block opacity-80">the values under the pointer, on the track or an arrow</span>
+                <span className="block opacity-80">the values under the pointer, on the track, a line or an arrow</span>
               </span>
             </label>
           </fieldset>

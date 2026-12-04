@@ -17,6 +17,8 @@ export const ACTIONS = [
   "fullscreen",
   "inspector",
   "current_arrows",
+  "current_display",
+  "current_anim",
   "hover_readout",
   "arrow_tilt",
   "collect_add",

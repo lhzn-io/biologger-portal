@@ -24,7 +24,8 @@ import { logVisit } from "../lib/visits";
 import { odbaScale } from "../viewer/activity";
 import { currentScale } from "../viewer/current";
 import { advance, DEFAULT_SPEED, parseSpeed, SPEED_STEPS, speedLabel, stepSpeed } from "../viewer/playback";
-import { DEFAULT_CHART_PICK, DEFAULT_PLAY_CAMERA, DEFAULT_TRACK_COLOR, PLAY_CAMERAS, readPageLink, writePageLink, type ChartPick, type PlayCamera, type TrackColor } from "../viewer/link";
+import { DEFAULT_CHART_PICK, DEFAULT_PLAY_CAMERA, DEFAULT_TRACK_COLOR, PLAY_CAMERAS, readPageLink, writePageLink, type ChartPick, type CurrentDisplay, type PlayCamera, type TrackColor } from "../viewer/link";
+import { CURRENT_FIELD_SCHEMA, loadCurrentField } from "../viewer/currentField";
 import type { InspectorCamera, InspectorFrame } from "../viewer/inspector";
 import InspectorChrome from "../viewer/InspectorChrome";
 import { INSET, insetBox } from "../viewer/inspectorView";
@@ -66,8 +67,12 @@ export default function TrackPage() {
   const [playCam, setPlayCam] = useState<PlayCamera>(initial.play ?? DEFAULT_PLAY_CAMERA);
   const [pick, setPick] = useState<ChartPick>(initial.pick ?? DEFAULT_CHART_PICK);
   const [trackColor, setTrackColor] = useState<TrackColor>(initial.color ?? DEFAULT_TRACK_COLOR);
-  // Null is the default: arrows on wherever the track has a current (they read against any track coloring).
-  const [arrowsSet, setArrows] = useState<boolean | null>(initial.arrows ?? null);
+  // How the 3D view shows the current; null is the default: streamlines where the bundle has the model's own cells
+  // (current_field), else arrows where it has a current (both read against any track coloring).
+  const [flowSet, setFlow] = useState<CurrentDisplay | null>(initial.flow ?? null);
+  // The streamlines' marks move unless the link or the viewer holds them, or the system asks for reduced motion.
+  const [animSet, setAnim] = useState(initial.anim ?? true);
+  const reducedMotion = useReducedMotion();
   // The 3D view's hover readout; null is the default (on).
   const [hoverSet, setHover] = useState<boolean | null>(initial.hover ?? null);
   // Arrows tilted by the vertical current; null is the default (on).
@@ -137,6 +142,15 @@ export default function TrackPage() {
   );
 
   const tr = track.data;
+  // The model's own cells around the track, when the bundle has them; the track shows meanwhile.
+  const fieldRef = tr?.manifest.current_field?.schema === CURRENT_FIELD_SCHEMA ? tr.manifest.current_field : null;
+  const field = useQuery({
+    queryKey: ["current_field", depId, runId],
+    queryFn: () => loadCurrentField(`/tracks/${encodeURIComponent(depId)}/${encodeURIComponent(runId)}`, fieldRef!),
+    staleTime: Infinity,
+    retry: 1,
+    enabled: fieldRef != null,
+  });
   const pos = cursorSet ?? (tr && initial.time != null ? indexAt(tr, initial.time) : 0);
   const cursor = Math.floor(pos);
   // The URL follows the view: the camera is written as it settles, the rest here once changes pause (playback
@@ -150,11 +164,11 @@ export default function TrackPage() {
   }, []);
   useEffect(() => {
     if (!tr) return;
-    const state = { time: timeOf(tr, cursor), exaggeration: exag, basis, follow, play: playCam, pick, color: trackColor, speed, phys: phys ?? ("off" as const), arrows: arrowsSet, hover: hoverSet, tilt: tiltSet, thermo, tmid: tempMid, win, pass };
+    const state = { time: timeOf(tr, cursor), exaggeration: exag, basis, follow, play: playCam, pick, color: trackColor, speed, phys: phys ?? ("off" as const), flow: flowSet, anim: animSet, hover: hoverSet, tilt: tiltSet, thermo, tmid: tempMid, win, pass };
     linkWrite.current = (p) => writePageLink(p, state);
     const id = setTimeout(() => view.current?.writeLink(), 400);
     return () => clearTimeout(id);
-  }, [tr, cursor, exag, basis, follow, playCam, pick, trackColor, speed, phys, arrowsSet, hoverSet, tiltSet, thermo, tempMid, win, pass]);
+  }, [tr, cursor, exag, basis, follow, playCam, pick, trackColor, speed, phys, flowSet, animSet, hoverSet, tiltSet, thermo, tempMid, win, pass]);
   // While the track plays, Chase and Orbit hold the view on the animal: Chase from behind, turning with it, Orbit
   // at the angle the viewer sets with the mouse. Pausing leaves the camera where it is, back under the viewer's own
   // Follow setting.
@@ -192,7 +206,12 @@ export default function TrackPage() {
   const colorBy: TrackColor = byOdba ? "odba" : byCurrent ? "current" : byTemp ? "temperature" : "depth";
   const colorMax = byOdba ? activity.max : byCurrent ? flow.max : byTemp ? thermal.hi : scale.max;
   const colorMin = byTemp ? thermal.lo : 0;
-  const arrows = flow != null && (arrowsSet ?? true);
+  // The current as drawn: lines once the field has loaded (arrows instead if it cannot), else arrows, or nothing.
+  const hasField = fieldRef != null && !field.isError;
+  const display: CurrentDisplay = flowSet === "lines" && !hasField ? "arrows" : (flowSet ?? (hasField ? "lines" : "arrows"));
+  const lines = display === "lines" && field.data != null;
+  const arrows = display === "arrows" && flow != null;
+  const marksMove = animSet && !reducedMotion;
   const hasThermocline = useMemo(() => (tr ? thermoclines(tr).some((x) => x.layers.length > 0) : false), [tr]);
   // The chosen middle applies inside the scale's ends; outside them the scale is linear.
   const colorMid = byTemp && tempMid != null && tempMid > thermal.lo && tempMid < thermal.hi ? tempMid : null;
@@ -441,8 +460,8 @@ export default function TrackPage() {
 
       <CollectPanel id={`${key}:scene`} title={`3D view, ${depId}`} text={() => mapText(tr, dem.data ?? null, exag, scale, species, byOdba ? activity : null, byCurrent ? flow : null)}>
         <div ref={sceneBox} className={studio ? "fixed inset-0 z-[100] bg-[#0b1220]" : "relative h-[36rem] bg-[#0b1220]"}>
-          <Scene3D track={tr} dem={dem.data ?? null} cursor={pos} exaggeration={exag} colorBy={colorBy} colorMax={colorMax} colorMin={colorMin} follow={following} chase={chasing} species={species} viewRef={view} linkWrite={linkWrite} inspector={inspector} onSeek={onCursor} currentArrows={arrows} arrowTilt={tiltSet ?? true} hover={hoverSet ?? true} colorMid={colorMid} thermoclines={thermo && hasThermocline} isotherm={tempMid} />
-          <Legend depth={colorBy === "depth" ? scale : null} activity={byOdba ? activity : null} current={byCurrent ? flow : null} temperature={byTemp ? thermal : null} temperatureMid={colorMid} arrows={arrows ? flow : null} arrowTilt={tr.current?.up && (tiltSet ?? true) ? exag : null} species={species} />
+          <Scene3D track={tr} dem={dem.data ?? null} cursor={pos} exaggeration={exag} colorBy={colorBy} colorMax={colorMax} colorMin={colorMin} follow={following} chase={chasing} species={species} viewRef={view} linkWrite={linkWrite} inspector={inspector} onSeek={onCursor} currentArrows={arrows} currentField={field.data ?? null} streamlines={lines} marksMove={marksMove} arrowTilt={tiltSet ?? true} hover={hoverSet ?? true} colorMid={colorMid} thermoclines={thermo && hasThermocline} isotherm={tempMid} />
+          <Legend depth={colorBy === "depth" ? scale : null} activity={byOdba ? activity : null} current={byCurrent ? flow : null} temperature={byTemp ? thermal : null} temperatureMid={colorMid} arrows={arrows ? flow : null} lines={lines && field.data ? { model: tr.current?.model ?? field.data.model, moving: marksMove } : null} arrowTilt={tr.current?.up && (tiltSet ?? true) ? exag : null} species={species} />
           <SceneControls
             onFocus={() => view.current?.focusAnimal()}
             studio={studio}
@@ -483,11 +502,18 @@ export default function TrackPage() {
             hasOdba={activity != null}
             hasCurrent={flow != null}
             hasTemperature={thermal != null}
-            arrows={arrows}
-            onArrows={(on) => {
-              logVisit("action", "current_arrows", { on });
-              setArrows(on);
+            display={display}
+            onDisplay={(d) => {
+              logVisit("action", "current_display", { flow: d });
+              setFlow(d);
             }}
+            hasField={hasField}
+            anim={animSet}
+            onAnim={(on) => {
+              logVisit("action", "current_anim", { on });
+              setAnim(on);
+            }}
+            reducedMotion={reducedMotion}
             tilt={tiltSet ?? true}
             onTilt={(on) => {
               logVisit("action", "arrow_tilt", { on });
@@ -632,4 +658,18 @@ function Item({ label, value }: { label: string; value: string }) {
       <dd>{value}</dd>
     </div>
   );
+}
+
+/** Whether the system asks for reduced motion (prefers-reduced-motion), kept current. */
+function useReducedMotion(): boolean {
+  const query = "(prefers-reduced-motion: reduce)";
+  const [on, setOn] = useState(() => typeof matchMedia === "function" && matchMedia(query).matches);
+  useEffect(() => {
+    if (typeof matchMedia !== "function") return;
+    const mq = matchMedia(query);
+    const onChange = () => setOn(mq.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+  return on;
 }

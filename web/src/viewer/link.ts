@@ -20,8 +20,11 @@ export interface PageLink {
   speed?: number;
   /** The physics inspector inset: shown in a frame, or off. */
   phys?: InspectorFrame | "off";
-  /** Current arrows along the track: on, off, or null for the default (on wherever the track has a current). */
-  arrows?: boolean | null;
+  /** How the 3D view shows the current: lines, arrows, off, or null for the default (lines where the track has a
+   * current field, else arrows where it has a current). */
+  flow?: CurrentDisplay | null;
+  /** The streamlines' marks move (true) or hold still (false). */
+  anim?: boolean;
   /** The 3D view's hover readout: on, off, or null for the default (on). */
   hover?: boolean | null;
   /** Current arrows tilted by the vertical current: on, off, or null for the default (on). */
@@ -35,6 +38,11 @@ export interface PageLink {
   /** The pass whose temperature profile is open on the section chart, by its start (Unix seconds), or null. */
   pass?: number | null;
 }
+
+/** The 3D view's current: streamlines with moving marks on the model's own cells, arrows of the applied current, or
+ * none. */
+export type CurrentDisplay = "lines" | "arrows" | "off";
+export const CURRENT_DISPLAYS: CurrentDisplay[] = ["lines", "arrows", "off"];
 
 /** The 3D view's track colors: the animal's depth, its ODBA (body acceleration, an activity measure), or the speed
  * of the ocean current the track was corrected with. */
@@ -82,8 +90,10 @@ export function readPageLink(search: string): PageLink {
   if (p.has("speed") && speed >= SPEED_RANGE[0] && speed <= SPEED_RANGE[1]) out.speed = speed;
   const phys = p.get("phys");
   if (phys === "heading" || phys === "north") out.phys = phys;
-  const arrows = p.get("arrows");
-  if (arrows === "1" || arrows === "0") out.arrows = arrows === "1";
+  const flow = p.get("flow");
+  if (CURRENT_DISPLAYS.includes(flow as CurrentDisplay)) out.flow = flow as CurrentDisplay;
+  else if (p.get("arrows") === "0") out.flow = "off"; // links from before the streamlines
+  if (p.get("anim") === "0") out.anim = false;
   const hover = p.get("hover");
   if (hover === "1" || hover === "0") out.hover = hover === "1";
   const tilt = p.get("tilt");
@@ -116,8 +126,11 @@ export function writePageLink(params: URLSearchParams, s: Required<PageLink>): v
   else params.delete("speed");
   if (s.phys !== "off") params.set("phys", s.phys);
   else params.delete("phys");
-  if (s.arrows != null) params.set("arrows", s.arrows ? "1" : "0");
-  else params.delete("arrows");
+  if (s.flow != null) params.set("flow", s.flow);
+  else params.delete("flow");
+  params.delete("arrows");
+  if (!s.anim) params.set("anim", "0");
+  else params.delete("anim");
   if (s.hover != null) params.set("hover", s.hover ? "1" : "0");
   else params.delete("hover");
   if (s.tilt != null) params.set("tilt", s.tilt ? "1" : "0");
