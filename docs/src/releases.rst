@@ -38,6 +38,11 @@ here. The code changes are on GitHub:
   out any stretch; a narrower window draws finer, down to every sample. The depth chart's square-root
   axis gives the upper 100 m room, and a pass's temperature profile opens from its column in the
   section. See :doc:`viewer` ("Time window").
+- **The current as lines on the ocean model's own cells** (0.5.3). Where a NECOFS run carries the model's
+  cells around the track, the 3D view draws the current as faint lines with moving marks instead of arrows.
+  Lines start where the animal crosses each 25 m of depth, so a dive leaves a column of lines, each with the
+  current at the moment the animal passed that depth; only those within an hour of the cursor are shown.
+  See :doc:`viewer` ("Current direction").
 - **The temperature colors' middle** (0.4.8). A slider puts the color ramp's middle at a chosen temperature, so
   the track splits into cooler and warmer water at a glance.
 - **The animal over the seafloor, and a north arrow** (0.4.4). Seafloor and height-above-seafloor series on the
@@ -74,6 +79,29 @@ here. The code changes are on GitHub:
 - **The 3D line keeps its end after zooming in** (0.4.8).
 - **Known issue.** Seafloor depths and the 3D terrain are read up to about 1 km north or south of the track in
   the middle of a terrain crop; track positions are not affected (see 0.4.7).
+
+.. _v0.5.3:
+
+0.5.3 (2026-12-04)
+------------------
+
+- **The current as lines on the ocean model's own cells.** On NECOFS runs that carry ``current_field/``, the
+  3D view draws the current as faint lines traced through the model's native triangles and sigma layers, with
+  marks that move along them on a display clock where 1 m/s crosses the view in 20 s, playing or paused. The
+  choice is under Controls ("Current: lines / arrows / off", ``flow=`` in the link); "Line length" runs each
+  half of a line on through 1 or 2 more model cells (``reach=``), and "Move the marks" holds them still
+  (``anim=0``). Runs without the model's cells keep the arrows. The 8 NECOFS runs on the hub carry them.
+- **Lines at the track's depth crossings.** A line starts wherever the animal crosses a multiple of 25 m of
+  depth, going down or up, and once an hour where it crosses none. A dive therefore leaves a column of lines,
+  one per 25 m, each with the model's current when the animal passed that depth; on RED001_20220812's last
+  ascent, from about 550 m at 11:13 UTC, the column shows the flow turning and slowing with depth. Only the
+  lines within an hour of the cursor are drawn, and they follow it as the track plays.
+- **Orbit about the track.** When the view is not following the animal, a right-button drag turns about the
+  drawn track point nearest the middle of the view, on this track or a compared one, instead of a point on the
+  terrain left by the last zoom. The view does not jump when the drag starts.
+- **The hub serves the model's cells.** A run's ``current_field/`` is checked against its index when it lands,
+  served beside the track, and copied into the published viewer.
+- **References.** The guide cites the methods it describes, with a references page.
 
 .. _v0.5.2:
 
