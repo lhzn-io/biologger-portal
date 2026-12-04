@@ -23,6 +23,13 @@ const DONOR_CREDITS: Record<string, string> = {
   doppio: "Ocean current: DOPPIO, Rutgers",
 };
 
+/** Who makes each known model, for short labels. */
+const DONOR_AGENCIES: Record<string, string> = {
+  necofs: "NECOFS/UMASSD",
+  hycom: "HYCOM Consortium",
+  doppio: "DOPPIO/Rutgers",
+};
+
 /** The order of the known models on the compare page, after the tracks without a current. */
 const MODEL_RANK: Record<string, number> = { necofs: 0, doppio: 1, hycom: 2 };
 
@@ -39,6 +46,13 @@ export function donorCredit(model: ModelRef): string | null {
   const id = idOf(model);
   if (typeof model === "object" && model?.credit) return `Ocean current: ${model.label ?? id ?? "a model"}, ${model.credit}`;
   return id ? (DONOR_CREDITS[id] ?? `Ocean current: ${id} model`) : null;
+}
+
+/** A model and who makes it, briefly ("NECOFS/UMASSD"): its own credit, else the known donor's, else its name. */
+export function donorAgency(model: ModelRef): string {
+  if (typeof model === "object" && model?.credit) return model.credit;
+  const id = idOf(model);
+  return (id && DONOR_AGENCIES[id]) || modelPhrase(model);
 }
 
 /** A model's name: its own label, else forcingkit's name for the donor, else "an ocean model". */

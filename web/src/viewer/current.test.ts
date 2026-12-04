@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CURRENTS_RAMP, CURRENTS_RAMP_DARK } from "@lhzn-io/timecharts/currents-ramp";
-import { currentColor, currentRampColor, currentScale, donorCredit, donorName, modelFromParams, modelPhrase, towardDeg } from "./current";
+import { currentColor, currentRampColor, currentScale, donorAgency, donorCredit, donorName, modelFromParams, modelPhrase, towardDeg } from "./current";
 import { readPageLink } from "./link";
 import { readoutAt } from "./readout";
 import { parseTrack, type TrackManifest } from "./track";
@@ -111,6 +111,12 @@ describe("standard currents ramp", () => {
 });
 
 describe("ocean credits", () => {
+  it("names a model and who makes it briefly, for the current lines' legend", () => {
+    expect(donorAgency("necofs")).toBe("NECOFS/UMASSD");
+    expect(donorAgency({ id: "necofs", label: "NECOFS (FVCOM GOM7)", credit: "NECOFS/UMASSD (field)", wSource: null, caveat: null })).toBe("NECOFS/UMASSD (field)");
+    expect(donorAgency("othermodel")).toBe("othermodel model");
+  });
+
   it("credits NECOFS to UMass Dartmouth, and names unknown donors", () => {
     expect(donorCredit("necofs")).toBe("Ocean current: NECOFS (FVCOM), NECOFS/UMASSD");
     expect(donorCredit("roms_x")).toBe("Ocean current: roms_x model");

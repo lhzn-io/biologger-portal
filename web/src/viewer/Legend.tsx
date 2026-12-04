@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
+import { GuideLink } from "../components/GuideLink";
 import { activityColor, type ActivityScale } from "./activity";
-import { currentColor, currentRampColor, donorCredit, modelPhrase, type CurrentScale } from "./current";
+import { currentColor, currentRampColor, donorAgency, donorCredit, modelPhrase, type CurrentScale } from "./current";
 import type { OceanModel } from "./track";
 import { LENGTH_FULL_M_S } from "./currentArrows";
 import { elevationColor, trackDepthColor, type DepthScale } from "./dem";
@@ -69,12 +70,17 @@ function ArrowKey({ model, tilt, lines = null }: { model: OceanModel; tilt: numb
   const pos = (v: number) => (Math.log(v / ARROW_KEY_MIN) / Math.log(ARROW_KEY_MAX / ARROW_KEY_MIN)) * 100;
   return (
     <div>
-      <p className="mb-0.5">{lines ? "Current lines (m/s)" : "Current arrows (m/s)"}</p>
+      <p className="mb-0.5 flex items-center gap-1">
+        {lines ? "Current lines (m/s)" : "Current arrows (m/s)"}
+        {lines && (
+          <span className="pointer-events-auto">
+            <GuideLink to="viewer.html#current-direction" />
+          </span>
+        )}
+      </p>
       {lines ? (
         <p className="-mt-0.5 mb-0.5 opacity-80">
-          {modelPhrase(model)} on its own cells, where the track crosses each 25 m of depth (or hourly), within 1 h of the cursor
-          {lines.reach ? `, reaching ${lines.reach} ${lines.reach === 1 ? "cell" : "cells"} each way` : ""}; marks{" "}
-          {lines.moving ? "move with the water, 1 m/s across the view in 20 s" : "held still"}
+          {donorAgency(model)}
         </p>
       ) : (
         <p className="-mt-0.5 mb-0.5 opacity-80">
