@@ -10,6 +10,7 @@ Layout (under the output folder), mirroring the hub's API so the web app reads e
     data/v1/matrix.json                          /api/matrix
     data/v1/tracks.json                          /api/tracks
     data/v1/tracks/<id>/<run>/track.{json,f32,geojson}
+    data/v1/tracks/<id>/<run>/current_field/...  the model's own cells, when the run has them
     data/v1/terrain/<id>/<run>/terrain.json, meta.json, elevation.bin
     data/v1/terrain/overview/...                 the landing map's crop
     data/v1/snapshot.json                        publish time, versions, a SHA-256 per file
@@ -33,7 +34,7 @@ from pathlib import Path
 from typing import Any
 
 from . import __version__
-from .bundle import PUBLISH_MAX_BYTES, data_files
+from .bundle import PUBLISH_MAX_BYTES, BundleDataError, data_files, field_files
 from .db import Catalog, loads, utcnow
 from .metadata import PERSON_FIELDS
 from .scanner import MATRIX_KINDS, PRODUCT_KINDS
@@ -178,7 +179,10 @@ def publish(catalog: Catalog, root: Path, out_dir: Path, proxy: TopobathyProxy, 
         dest = data / "tracks" / dep / run
         dest.mkdir(parents=True, exist_ok=True)
         try:
-            names = [*BUNDLE_FILES, *data_files(json.loads((src / "track.json").read_text()))]
+            meta = json.loads((src / "track.json").read_text())
+            names = [*BUNDLE_FILES, *data_files(meta), *field_files(meta, src)]
+        except BundleDataError as exc:
+            raise PublishError(f"{t['path']}: {exc}") from exc
         except (OSError, ValueError) as exc:
             raise PublishError(f"{t['path']}/track.json cannot be read: {exc}") from exc
         for name in names:

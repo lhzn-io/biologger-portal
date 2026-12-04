@@ -83,7 +83,7 @@ class FakeHub:
                 else httpx.Response(200, json={"ok": True})
             )
         if path.startswith("/jobs/7/bundle/"):
-            self.uploaded[path.rsplit("/", 1)[1]] = request.content
+            self.uploaded[path.removeprefix("/jobs/7/bundle/")] = request.content
             return httpx.Response(200, json={})
         if path == "/jobs/7/finish":
             self.finished = json.loads(request.content)
@@ -118,6 +118,24 @@ def test_a_job_runs_and_its_bundle_goes_back(tmp_path: Path) -> None:
     assert fake.finished is not None and "done" in fake.finished["log_tail"]
     assert "POST /jobs/7/heartbeat" in fake.calls
     assert not (opts.work_dir / "job-7").exists()
+
+
+# A run that also wrote the model's own cells around the track.
+FIELD_SIM = GOOD_SIM.replace(
+    'print("done", flush=True)',
+    '(out / "current_field").mkdir()\n'
+    '(out / "current_field" / "field.json").write_text("{{}}")\n'
+    '(out / "current_field" / "mesh.bin").write_bytes(b"m")\n'
+    'print("done", flush=True)',
+)
+
+
+def test_the_current_field_goes_back_with_the_bundle(tmp_path: Path) -> None:
+    fake = FakeHub()
+    hub, opts = setup(tmp_path, FIELD_SIM.format(size=len(INPUT)), fake)
+    assert run_job(hub, dict(JOB), opts) == "done"
+    assert fake.uploaded["current_field/field.json"] == b"{}"
+    assert fake.uploaded["current_field/mesh.bin"] == b"m"
 
 
 def test_a_failed_simulation_is_reported_with_its_log(tmp_path: Path) -> None:

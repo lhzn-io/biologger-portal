@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from conftest import write_track
+from conftest import write_field, write_track
 from fastapi.testclient import TestClient
 from test_topobathy import FakeTopobathykit, make_client
 
@@ -159,6 +159,20 @@ def test_publishes_the_day_chunks_of_a_v2_bundle(settings: Settings, tmp_path: P
     assert (run / "samples/2025-01-01.f32").stat().st_size == 8 * 4 * 4
     assert not (run / "track.f32").exists()
     assert "data/v1/tracks/WHOI.900_20250101/run-1/samples/2025-01-01.f32" in m["files"]
+
+
+def test_publishes_the_current_field(settings: Settings, tmp_path: Path) -> None:
+    files = write_field(settings.datasets_root / "WHOI.900_20250101" / "tracks" / "run-1")
+    client = ready_client(settings)
+    out = tmp_path / "pub"
+    m = run_publish(client, settings, out)
+    run = out / "data/v1/tracks/WHOI.900_20250101/run-1"
+    for path, data in files.items():
+        assert (run / path).read_bytes() == data
+        assert f"data/v1/tracks/WHOI.900_20250101/run-1/{path}" in m["files"]
+    (settings.datasets_root / "WHOI.900_20250101/tracks/run-1/current_field/mesh.bin").unlink()
+    with pytest.raises(PublishError, match="mesh.bin is missing"):
+        run_publish(client, settings, out)
 
 
 def test_refuses_a_file_over_the_hosts_limit(

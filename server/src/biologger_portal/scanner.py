@@ -64,6 +64,8 @@ def classify(rel: str) -> str | None:
     parts = rel.split("/")
     if len(parts) >= 3 and "tracks" in parts[:-1] and lower.startswith("track."):
         return "track"
+    if len(parts) >= 4 and "tracks" in parts[:-2] and parts[-2] == "current_field":
+        return "other"  # the model's own cells kept with a track bundle, not tag data
     if lower in SHEET_NAMES:
         return "metadata_sheet"
     if lower == "readme.md":

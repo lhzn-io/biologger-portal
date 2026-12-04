@@ -62,6 +62,7 @@ def test_classify() -> None:
     assert classify("WHOI.001_20250827-standard.feather") == "cache"
     assert classify("porbeagle-ir/test 88-20241121-001430-000-00006.mov") == "video"
     assert classify("WHOI.001_20250827/tracks/run/track.f32") == "track"
+    assert classify("WHOI.001_20250827/tracks/run/current_field/mesh.bin") == "other"  # not raw tag data
     assert classify("README.md:Zone.Identifier") is None
     assert classify("datasets_registry.json") is None
 
