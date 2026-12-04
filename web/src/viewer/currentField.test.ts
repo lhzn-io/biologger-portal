@@ -55,6 +55,18 @@ describe("averageToNodes", () => {
   });
 });
 
+describe("CurrentField.cellAt and cellSize", () => {
+  it("gives the triangle at a point and its size as the side of an equilateral triangle of its area", () => {
+    const f = field(gridField({ n: 10, size: 100, flow: () => [0.1, 0] }));
+    const k = f.cellAt(437, 512);
+    expect(k).toBeGreaterThanOrEqual(0);
+    // Half of a 100 m square: 5000 m2, the area of an equilateral triangle 107.46 m on a side.
+    expect(f.cellSize(k)).toBeCloseTo(Math.sqrt(20000 / Math.sqrt(3)), 6);
+    expect(f.cellAt(-50, 512)).toBe(-1);
+    expect(f.cellSize(-1)).toBeNaN();
+  });
+});
+
 describe("CurrentField.sample", () => {
   it("reproduces a linear field inside the mesh", () => {
     const f = field(gridField({ n: 10, size: 100, flow: (x, y) => [0.001 * x - 0.2, 0.0005 * y] }));

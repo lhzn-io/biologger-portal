@@ -4,7 +4,8 @@
  *
  * Each line is seeded on the track at the current arrows' spacing (the finest whose neighbors stay apart on screen)
  * and traced horizontally at the animal's depth there, with the field at that sample's time, reaching at most 0.45
- * of the spacing each way. Lines are faint (alpha 0.15); marks carry the direction: a solid head with a thin rim
+ * of the spacing each way, or with a longer reach (`setReach`) on through 1 or 2 of the model's cells past the
+ * seed's, kept half a spacing apart. Lines are faint (alpha 0.15); marks carry the direction: a solid head with a thin rim
  * and a tail that thins and fades behind it, sized in screen pixels. Marks sit evenly in travel time along a line
  * and move on a display clock where 1 m/s crosses the view in 20 s, whether or not the track is playing; still,
  * they hold at half a gap. Colors are the currents ramp (`currentRampColor`) by the speed at the seed, with the
@@ -22,6 +23,7 @@ import {
   markHeads,
   markPhase,
   medianSpeed,
+  Occupancy,
   pointAt,
   seedIndices,
   traceLine,
@@ -94,6 +96,8 @@ export class StreamlineLayer {
   /** Travel time (s) on the marks' clock. */
   private clock = 0;
   private shown: Level | null = null;
+  /** Model cells each half reaches past the seed's; 0 for the usual length. */
+  private reach = 0;
 
   constructor(
     private readonly track: Track,
@@ -123,6 +127,16 @@ export class StreamlineLayer {
     if (have) return have;
     const tr = this.track;
     const lines: DrawnLine[] = [];
+    // Longer lines stay half a spacing apart, the earlier line kept (Jobard and Lefer 1997).
+    const occ = this.reach > 0 ? new Occupancy(0.5 * step) : null;
+    const reach = occ
+      ? {
+          cells: this.reach,
+          cellAt: (e: number, n: number) => this.field.cellAt(e, n),
+          cellSize: (k: number) => this.field.cellSize(k),
+          near: (e: number, n: number) => occ.near(e, n),
+        }
+      : null;
     for (const i of seedIndices(this.dist, step)) {
       const depth = tr.depth[i]!;
       const t = timeOf(tr, i);
@@ -131,8 +145,9 @@ export class StreamlineLayer {
         const s = this.field.sample(e, n, depth, t);
         return s ? ([s.u, s.v] as const) : null;
       };
-      const line = traceLine(sample, tr.east[i]!, tr.north[i]!, step);
+      const line = traceLine(sample, tr.east[i]!, tr.north[i]!, step, { reach });
       if (!line || line.east.length < 2) continue;
+      occ?.add(line);
       const [oe, on, od] = onLine(tr, this.lineIdx, i);
       const s0 = sample(tr.east[i]!, tr.north[i]!)!;
       const speed = Math.hypot(s0[0], s0[1]);
@@ -317,6 +332,20 @@ export class StreamlineLayer {
     const ca = geo.getAttribute("color") as THREE.BufferAttribute | undefined;
     if (pa) pa.needsUpdate = true;
     if (ca) ca.needsUpdate = true;
+  }
+
+  /** Sets how many model cells past the seed's each half of a line reaches (0 for the usual length). */
+  setReach(cells: number): void {
+    const r = Math.max(0, Math.round(cells));
+    if (r === this.reach) return;
+    this.reach = r;
+    for (const l of this.levels.values()) {
+      this.group.remove(l.object);
+      l.object.geometry.dispose();
+      (l.object.material as THREE.Material).dispose();
+    }
+    this.levels.clear();
+    this.shown = null;
   }
 
   set visible(on: boolean) {

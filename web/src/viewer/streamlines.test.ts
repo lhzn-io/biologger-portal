@@ -8,10 +8,12 @@ import {
   markHeads,
   markPhase,
   medianSpeed,
+  Occupancy,
   pointAt,
   seedIndices,
   traceLine,
   travelPerDisplay,
+  type Reach,
   type Sampler,
 } from "./streamlines";
 
@@ -109,6 +111,64 @@ describe("traceLine", () => {
 
   it("gives no line where the seed has no value", () => {
     expect(traceLine(() => null, 0, 0, 100)).toBeNull();
+  });
+});
+
+describe("traceLine with a reach in model cells", () => {
+  /** Cells as strips `w` m wide across the x axis. */
+  const strips = (cells: number, w: number, near?: Reach["near"]): Reach => ({
+    cells,
+    cellAt: (x) => Math.floor(x / w),
+    cellSize: () => w,
+    near,
+  });
+
+  it("runs each half through its reach of cells past the seed's", () => {
+    // Steps of 100 / 8 m from x = 50: a half stops before the point that enters a second cell past the seed's.
+    const one = traceLine(uniform(1, 0), 50, 0, 100, { reach: strips(1, 100) })!;
+    expect(one.stops).toEqual(["cells", "cells"]);
+    expect(Math.min(...one.east)).toBeCloseTo(-100, 9);
+    expect(Math.max(...one.east)).toBeCloseTo(187.5, 9);
+    const two = traceLine(uniform(1, 0), 50, 0, 100, { reach: strips(2, 100) })!;
+    expect(Math.min(...two.east)).toBeCloseTo(-200, 9);
+    expect(Math.max(...two.east)).toBeCloseTo(287.5, 9);
+  });
+
+  it("is never shorter than the usual share of the spacing", () => {
+    const L = traceLine(uniform(1, 0), 50, 0, 100, { reach: strips(1, 10) })!;
+    expect(L.stops).toEqual(["cells", "cells"]);
+    expect(Math.max(...L.east) - 50).toBeCloseTo(HALF_SHARE * 100, 9);
+    expect(50 - Math.min(...L.east)).toBeCloseTo(HALF_SHARE * 100, 9);
+  });
+
+  it("stops near another line past the usual length, and starts none near one", () => {
+    const L = traceLine(uniform(1, 0), 50, 0, 100, { reach: strips(2, 100, (x) => x > 120) })!;
+    expect(L.stops).toEqual(["cells", "near"]);
+    expect(Math.max(...L.east)).toBeCloseTo(112.5, 9);
+    // Within the usual length, a line close by does not cut it short.
+    const M = traceLine(uniform(1, 0), 50, 0, 100, { reach: strips(2, 100, (x) => x > 60 && x < 95) })!;
+    expect(Math.max(...M.east)).toBeGreaterThan(95);
+    expect(traceLine(uniform(1, 0), 50, 0, 100, { reach: strips(2, 100, () => true) })).toBeNull();
+  });
+
+  it("stops at the edge of the mesh", () => {
+    const sample: Sampler = (x) => (x < 150 ? [1, 0] : null);
+    const L = traceLine(sample, 50, 0, 100, { reach: strips(2, 100) })!;
+    expect(L.stops[1]).toBe("edge");
+    expect(Math.max(...L.east)).toBeLessThan(150);
+  });
+});
+
+describe("Occupancy", () => {
+  it("finds points of the lines added within its distance, across bins", () => {
+    const occ = new Occupancy(10);
+    const line = traceLine(uniform(1, 0), 0, 0, 100)!;
+    expect(occ.near(0, 5)).toBe(false);
+    occ.add(line);
+    expect(occ.near(0, 9.9)).toBe(true);
+    expect(occ.near(44, -9.9)).toBe(true);
+    expect(occ.near(0, 10.1)).toBe(false);
+    expect(occ.near(60, 0)).toBe(false);
   });
 });
 

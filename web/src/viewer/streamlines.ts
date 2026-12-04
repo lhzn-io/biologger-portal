@@ -7,6 +7,10 @@
  * - Tracing: midpoint (RK2) steps along the flow from the seed, downstream and upstream, each half at most HALF_SHARE
  *   of the spacing so neighbors do not overlap along the track. A half stops where the field has no value (the edge
  *   of the model's cells kept for the track, or below the water column) or where the flow drops under FLOOR_M_S.
+ * - Reach (optional): each half instead runs on through a set number of the model's cells past the seed's, to show
+ *   more of the field around the track. Lines that long can meet, so past its usual length a half also stops where
+ *   it comes within a separation distance of a line already drawn, and a seed that close starts no line (Jobard and
+ *   Lefer 1997).
  * - Marks: heads at even travel times along a line, as particles released at a steady rate would sit, so they bunch
  *   where the flow is slow; never closer than a minimum distance. Moving, they all advance on one clock, so relative
  *   speeds read true; still, they sit at half a gap.
@@ -25,8 +29,9 @@ const MAX_DS_M = 25;
 /** The display clock: a current of 1 m/s crosses the view's width in this many seconds. */
 export const CROSS_S = 20;
 
-/** Why a half of a line ended: no field value, slow water, or its full length. */
-export type Stop = "edge" | "slow" | "length";
+/** Why a half of a line ended: no field value, slow water, its full length, its reach in model cells, or another
+ * line close by. */
+export type Stop = "edge" | "slow" | "length" | "cells" | "near";
 
 export interface StreamLine {
   /** Points from upstream to downstream (m from the origin). */
@@ -72,20 +77,54 @@ export function seedIndices(dist: ArrayLike<number>, step: number): number[] {
 }
 
 /**
- * The line through (east, north) for seeds `step` m apart, or null when the seed itself has no value or slow water.
+ * A longer reach for each half of a line, counted in the model's own cells: past the seed's cell, a half crosses
+ * into at most `cells` more (and is never shorter than HALF_SHARE of the spacing). `near` stops a half where it
+ * comes too close to a line already drawn.
  */
-export function traceLine(sample: Sampler, east: number, north: number, step: number, floor = FLOOR_M_S): StreamLine | null {
+export interface Reach {
+  cells: number;
+  /** The model cell (triangle) at a point, or -1 off the mesh. */
+  cellAt: (east: number, north: number) => number;
+  /** A cell's size (m), to keep several integration steps inside each cell. */
+  cellSize: (cell: number) => number;
+  near?: (east: number, north: number) => boolean;
+}
+
+/** With a reach, a half is at most this long (m) and takes at most this many steps. */
+const REACH_MAX_M = 30000;
+const REACH_MAX_STEPS = 1500;
+/** With a reach, integration steps are about this share of the cell they are in. */
+const CELL_STEPS = 8;
+
+/**
+ * The line through (east, north) for seeds `step` m apart, or null when the seed itself has no value or slow water
+ * (or, with a reach, lies near a line already drawn).
+ */
+export function traceLine(
+  sample: Sampler,
+  east: number,
+  north: number,
+  step: number,
+  { floor = FLOOR_M_S, reach = null }: { floor?: number; reach?: Reach | null } = {},
+): StreamLine | null {
   const v0 = sample(east, north);
   if (!v0 || !(Math.hypot(v0[0], v0[1]) >= floor)) return null;
-  const maxLen = HALF_SHARE * step;
-  const ds = Math.min(maxLen / STEPS_PER_HALF, MAX_DS_M);
+  if (reach?.near?.(east, north)) return null;
+  const minLen = HALF_SHARE * step;
+  const maxLen = reach ? Math.max(minLen, REACH_MAX_M) : minLen;
+  const seedCell = reach ? reach.cellAt(east, north) : -1;
+  const ds = reach
+    ? Math.min(MAX_DS_M, Math.max(minLen / STEPS_PER_HALF, reach.cellSize(seedCell) / CELL_STEPS))
+    : Math.min(minLen / STEPS_PER_HALF, MAX_DS_M);
   const half = (dir: 1 | -1) => {
     const pts: number[] = []; // east, north, speed
     let x = east;
     let y = north;
     let len = 0;
     let stop: Stop = "length";
-    while (len < maxLen - 1e-9) {
+    let cell = seedCell;
+    let crossed = 0;
+    while (len < maxLen - 1e-9 && pts.length < REACH_MAX_STEPS * 3) {
       const h = Math.min(ds, maxLen - len);
       const a = sample(x, y);
       if (!a) {
@@ -120,6 +159,23 @@ export function traceLine(sample: Sampler, east: number, north: number, step: nu
       if (!(le >= floor)) {
         stop = "slow";
         break;
+      }
+      if (reach) {
+        // Once at its usual length, the half ends where it would enter one cell more than its reach.
+        const c = reach.cellAt(nx, ny);
+        if (c !== cell) {
+          crossed++;
+          cell = c;
+        }
+        const past = len >= minLen - 1e-9;
+        if (past && crossed > reach.cells) {
+          stop = "cells";
+          break;
+        }
+        if (past && reach.near?.(nx, ny)) {
+          stop = "near";
+          break;
+        }
       }
       pts.push(nx, ny, le);
       x = nx;
@@ -161,6 +217,38 @@ export function traceLine(sample: Sampler, east: number, north: number, step: nu
 /** The time (s) to cover `d` m at a speed changing linearly along it from `a` to `b` m/s. */
 function travelTime(d: number, a: number, b: number): number {
   return Math.abs(b - a) > 1e-6 * a ? (d * Math.log(b / a)) / (b - a) : (2 * d) / (a + b);
+}
+
+/** The points of the lines drawn so far, binned for asking whether a point lies within `d` m of any of them. */
+export class Occupancy {
+  private readonly bins = new Map<string, number[]>();
+  constructor(private readonly d: number) {}
+
+  add(line: StreamLine): void {
+    for (let q = 0; q < line.east.length; q++) {
+      const key = `${Math.floor(line.east[q]! / this.d)},${Math.floor(line.north[q]! / this.d)}`;
+      const bin = this.bins.get(key);
+      if (bin) bin.push(line.east[q]!, line.north[q]!);
+      else this.bins.set(key, [line.east[q]!, line.north[q]!]);
+    }
+  }
+
+  near(east: number, north: number): boolean {
+    const i = Math.floor(east / this.d);
+    const j = Math.floor(north / this.d);
+    const d2 = this.d * this.d;
+    for (let jj = j - 1; jj <= j + 1; jj++)
+      for (let ii = i - 1; ii <= i + 1; ii++) {
+        const bin = this.bins.get(`${ii},${jj}`);
+        if (!bin) continue;
+        for (let q = 0; q < bin.length; q += 2) {
+          const dx = bin[q]! - east;
+          const dy = bin[q + 1]! - north;
+          if (dx * dx + dy * dy < d2) return true;
+        }
+      }
+    return false;
+  }
 }
 
 /** The median current speed over the lines' points (m/s), or 0 without points. */

@@ -25,6 +25,8 @@ export interface PageLink {
   flow?: CurrentDisplay | null;
   /** The streamlines' marks move (true) or hold still (false). */
   anim?: boolean;
+  /** Model cells each half of a streamline reaches past the seed's: 0 (the usual length, near the track), 1 or 2. */
+  reach?: LineReach;
   /** The 3D view's hover readout: on, off, or null for the default (on). */
   hover?: boolean | null;
   /** Current arrows tilted by the vertical current: on, off, or null for the default (on). */
@@ -43,6 +45,7 @@ export interface PageLink {
  * none. */
 export type CurrentDisplay = "lines" | "arrows" | "off";
 export const CURRENT_DISPLAYS: CurrentDisplay[] = ["lines", "arrows", "off"];
+export type LineReach = 0 | 1 | 2;
 
 /** The 3D view's track colors: the animal's depth, its ODBA (body acceleration, an activity measure), or the speed
  * of the ocean current the track was corrected with. */
@@ -94,6 +97,8 @@ export function readPageLink(search: string): PageLink {
   if (CURRENT_DISPLAYS.includes(flow as CurrentDisplay)) out.flow = flow as CurrentDisplay;
   else if (p.get("arrows") === "0") out.flow = "off"; // links from before the streamlines
   if (p.get("anim") === "0") out.anim = false;
+  const reach = p.get("reach");
+  if (reach === "1" || reach === "2") out.reach = Number(reach) as LineReach;
   const hover = p.get("hover");
   if (hover === "1" || hover === "0") out.hover = hover === "1";
   const tilt = p.get("tilt");
@@ -131,6 +136,8 @@ export function writePageLink(params: URLSearchParams, s: Required<PageLink>): v
   params.delete("arrows");
   if (!s.anim) params.set("anim", "0");
   else params.delete("anim");
+  if (s.reach) params.set("reach", String(s.reach));
+  else params.delete("reach");
   if (s.hover != null) params.set("hover", s.hover ? "1" : "0");
   else params.delete("hover");
   if (s.tilt != null) params.set("tilt", s.tilt ? "1" : "0");

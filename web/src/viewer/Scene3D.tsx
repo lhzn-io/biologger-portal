@@ -147,6 +147,7 @@ export default function Scene3D({
   currentField = null,
   streamlines = false,
   marksMove = true,
+  lineReach = 0,
   arrowTilt = true,
   hover = true,
   thermoclines = false,
@@ -194,6 +195,8 @@ export default function Scene3D({
   streamlines?: boolean;
   /** The streamlines' marks move; false holds them still. */
   marksMove?: boolean;
+  /** Model cells each half of a streamline reaches past the seed's; 0 for the usual length. */
+  lineReach?: number;
   /** Tilt the arrows with the model's vertical current, exaggerated like the depth. */
   arrowTilt?: boolean;
   /** Show a readout of the current arrow or track sample under the pointer. */
@@ -227,10 +230,10 @@ export default function Scene3D({
   useEffect(() => {
     arrowsOn.current = currentArrows;
   }, [currentArrows]);
-  const linesOn = useRef({ on: streamlines, move: marksMove });
+  const linesOn = useRef({ on: streamlines, move: marksMove, reach: lineReach });
   useEffect(() => {
-    linesOn.current = { on: streamlines, move: marksMove };
-  }, [streamlines, marksMove]);
+    linesOn.current = { on: streamlines, move: marksMove, reach: lineReach };
+  }, [streamlines, marksMove, lineReach]);
   const onSeekRef = useRef(onSeek);
   useEffect(() => {
     onSeekRef.current = onSeek;
@@ -686,6 +689,7 @@ export default function Scene3D({
         // The marks' clock runs on display time, playing or paused, and stops while the tab is hidden.
         const shown = typeof document === "undefined" || !document.hidden;
         if (lo.on) {
+          st.lines.setReach(lo.reach);
           const size = { w: el.clientWidth || 600, h: el.clientHeight || 400 };
           st.lines.update(st.exag, perPixel(camera.position.distanceTo(nav.controls.getTarget(lookAt))), camera, size, shown ? dt : 0, !lo.move);
         }

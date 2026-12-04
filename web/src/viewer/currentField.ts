@@ -90,6 +90,7 @@ export class CurrentField {
   private readonly ix: MeshIndex;
   private hint = -1;
   private readonly w = new Float64Array(3);
+  private readonly wCell = new Float64Array(3);
 
   constructor(meta: CurrentFieldMeta, mesh: ArrayBuffer, days: ReadonlyMap<string, ArrayBuffer>) {
     if (meta.schema !== CURRENT_FIELD_SCHEMA) throw new Error(`unknown current field schema ${meta.schema}`);
@@ -137,6 +138,16 @@ export class CurrentField {
     const k = locate(this.ix, east, north, this.hint, w);
     if (k >= 0) this.hint = k;
     return k;
+  }
+
+  /** The mesh triangle holding (east, north), or -1 off the mesh. */
+  cellAt(east: number, north: number): number {
+    return this.locate(east, north, this.wCell);
+  }
+
+  /** A mesh triangle's size: the side (m) of the equilateral triangle of the same area; NaN for none. */
+  cellSize(k: number): number {
+    return k >= 0 && k < this.ix.size.length ? this.ix.size[k]! : NaN;
   }
 
   /**
@@ -312,6 +323,8 @@ export interface MeshIndex {
   tri: Uint32Array;
   /** Per triangle: x0, y0 and the inverse of its edge matrix (barycentric weights). */
   inv: Float64Array;
+  /** Per triangle: the side (m) of the equilateral triangle of its area. */
+  size: Float64Array;
   minX: number;
   minY: number;
   cell: number;
@@ -336,6 +349,7 @@ export function buildIndex(x: ArrayLike<number>, y: ArrayLike<number>, tri: Uint
     maxY = Math.max(maxY, y[i]!);
   }
   const inv = new Float64Array(t * 6);
+  const size = new Float64Array(t);
   let area = 0;
   for (let k = 0; k < t; k++) {
     const i0 = tri[k * 3]!;
@@ -349,6 +363,7 @@ export function buildIndex(x: ArrayLike<number>, y: ArrayLike<number>, tri: Uint
     if (det === 0) inv.set([x[i0]!, y[i0]!, NaN, NaN, NaN, NaN], k * 6);
     else inv.set([x[i0]!, y[i0]!, by / det, -bx / det, -ay / det, ax / det], k * 6);
     area += Math.abs(det) / 2;
+    size[k] = Math.sqrt((2 * Math.abs(det)) / Math.sqrt(3));
   }
   if (!t) [minX, minY, maxX, maxY] = [0, 0, 0, 0];
   // Bins about two triangles across on average, so a lookup tests a handful.
@@ -378,7 +393,7 @@ export function buildIndex(x: ArrayLike<number>, y: ArrayLike<number>, tri: Uint
     const [bx0, bx1, by0, by1] = span(k);
     for (let j = by0; j <= by1; j++) for (let i = bx0; i <= bx1; i++) list[fill[j * nx + i]!++] = k;
   }
-  return { tri, inv, minX, minY, cell, nx, ny, start, list };
+  return { tri, inv, size, minX, minY, cell, nx, ny, start, list };
 }
 
 /** The triangle holding (px, py) and its barycentric weights in `w`, or -1; `hint` is tried first. */

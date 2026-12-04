@@ -69,6 +69,36 @@ describe("StreamlineLayer", () => {
     expect(maxX).toBeCloseTo(45, 6);
   });
 
+  it("reaches further into the field with a reach in cells, and back again", () => {
+    const layer = new StreamlineLayer(tr, field(), 1, null, idx);
+    const span = () => {
+      const lines = layer.group.children.find((o) => o instanceof THREE.LineSegments && o.visible) as THREE.LineSegments;
+      const pos = lines.geometry.getAttribute("position") as THREE.BufferAttribute;
+      const zs = new Set<number>();
+      let maxX = -Infinity;
+      for (let k = 0; k < pos.count; k++) {
+        zs.add(Math.round(pos.getZ(k)));
+        maxX = Math.max(maxX, pos.getX(k));
+      }
+      return { lines: zs.size, maxX };
+    };
+    layer.update(1, 1, view(), SIZE, 0, true);
+    expect(span()).toEqual({ lines: 18, maxX: expect.closeTo(45, 6) });
+    // Triangles are halves of 100 m squares: one cell more reaches past 45 m; two cells further still.
+    layer.setReach(1);
+    layer.update(1, 1, view(), SIZE, 0, true);
+    const one = span();
+    expect(one.lines).toBe(18); // parallel lines 100 m apart never come within half a spacing
+    expect(one.maxX).toBeGreaterThan(45);
+    layer.setReach(2);
+    layer.update(1, 1, view(), SIZE, 0, true);
+    expect(span().maxX).toBeGreaterThan(one.maxX);
+    expect(layer.group.children.filter((o) => o instanceof THREE.LineSegments)).toHaveLength(1);
+    layer.setReach(0);
+    layer.update(1, 1, view(), SIZE, 0, true);
+    expect(span().maxX).toBeCloseTo(45, 6);
+  });
+
   it("scales the lines with the exaggeration", () => {
     const layer = new StreamlineLayer(tr, field(), 1, null, idx);
     layer.update(3, 1, view(), SIZE, 0, true);

@@ -20,6 +20,7 @@ export type VisitAction =
   | "current_arrows"
   | "current_display"
   | "current_anim"
+  | "current_reach"
   | "hover_readout"
   | "arrow_tilt"
   | "collect_add"

@@ -543,7 +543,11 @@ tracing where the flow carries a particle;
   particles released at a steady rate would, so they bunch where the water is slow. They move on a display clock
   on which 1 m/s crosses the view in 20 s, whether the track is playing or paused, and stop while the tab is
   hidden. They hold still with "Move the marks" unticked (``anim=0`` in the link) or when the system asks for
-  reduced motion. Hover a line for the current at the track. The lines show the model's flow at one instant
+  reduced motion. To see more of the field around the track, "Line length" lets each half of a line run on
+  through 1 or 2 of the model's cells past the one it starts in (``reach=1`` or ``reach=2`` in the link), and
+  never shorter than the usual 0.45 of the spacing. Lines that long can meet, so, as in
+  :cite:t:`jobard1997evenly`, a line is cut short where it comes within half a spacing of one already drawn, and
+  a seed that close starts none. Hover a line for the current at the track. The lines show the model's flow at one instant
   and one depth, not where the water goes over the following hours. They come from the native cells, while the
   applied correction (and so the arrows and the track) used forcingkit's 0.002 degree regrid of the same model;
   the two agree to about 1 cm/s below 100 m and can differ by several cm/s nearer the surface.
