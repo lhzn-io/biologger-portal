@@ -2,10 +2,12 @@
  * The 3D view's current as light streamlines across the track, with moving marks along them (lhzn-blue streamlets,
  * after Ware, Kelley and Pilar 2014), traced through the ocean model's own cells (`currentField.ts`).
  *
- * Each line is seeded on the track at the current arrows' spacing (the finest whose neighbors stay apart on screen)
- * and traced horizontally at the animal's depth there, with the field at that sample's time, reaching at most 0.45
- * of the spacing each way, or with a longer reach (`setReach`) on through 1 or 2 of the model's cells past the
- * seed's, kept half a spacing apart. Lines are faint (alpha 0.15); marks carry the direction: a solid head with a thin rim
+ * Each line starts on the track where it crosses a multiple of 25 m of depth, or every hour where it crosses none
+ * (`crossingSeeds`), and is traced horizontally at the animal's depth there, with the field at that sample's time:
+ * the model's time is read off the track's own timeline. Only the lines within WINDOW_S of the cursor time are drawn.
+ * A line reaches at most 0.45 of the current arrows' spacing each way (the finest whose neighbors stay apart on
+ * screen), or with a longer reach (`setReach`) on through 1 or 2 of the model's cells past the seed's, kept half a
+ * spacing apart from lines at the same depth level. Lines are faint (alpha 0.15); marks carry the direction: a solid head with a thin rim
  * and a tail that thins and fades behind it, sized in screen pixels. Marks sit evenly in travel time along a line
  * and move on a display clock where 1 m/s crosses the view in 20 s, whether or not the track is playing; still,
  * they hold at half a gap. Colors are the currents ramp (`currentRampColor`) by the speed at the seed, with the
@@ -25,13 +27,16 @@ import {
   medianSpeed,
   Occupancy,
   pointAt,
-  seedIndices,
+  crossingSeeds,
+  CROSS_EVERY_M,
   traceLine,
   travelPerDisplay,
   type StreamLine,
 } from "./streamlines";
 import { timeOf, type OceanModel, type Track } from "./track";
 
+/** Lines are drawn within this time (s) of the cursor, either side. */
+export const WINDOW_S = 3600;
 /** Line opacity. */
 export const LINE_ALPHA = 0.15;
 /** Marks are this far apart on screen (px) at the median speed, at the zoom where a spacing first shows. */
@@ -67,6 +72,8 @@ export interface DrawnLine {
   /** The track sample it was seeded at, and the animal's depth there (m). */
   i: number;
   depth: number;
+  /** The seed's time (s, Unix). */
+  t: number;
   /** Shift (m east, north, depth) that puts the seed on the drawn track line. */
   shift: [number, number, number];
   /** The current at the seed (m/s). */
@@ -79,7 +86,10 @@ export interface DrawnLine {
 
 interface Level {
   step: number;
+  /** In time order. */
   lines: DrawnLine[];
+  /** The first vertex of each line in `object`, and the vertex count after the last. */
+  vtx: number[];
   /** Mark spacing in travel time (s), and the minimum spacing (m). */
   gap: number;
   object: THREE.LineSegments;
@@ -98,6 +108,10 @@ export class StreamlineLayer {
   private shown: Level | null = null;
   /** Model cells each half reaches past the seed's; 0 for the usual length. */
   private reach = 0;
+  /** The track samples lines start from. */
+  private readonly seeds: number[];
+  /** The shown level's lines in the cursor's window: [first, end). */
+  private range: [number, number] = [0, 0];
 
   constructor(
     private readonly track: Track,
@@ -111,6 +125,7 @@ export class StreamlineLayer {
     this.dist = alongTrack(track);
     const total = this.dist[track.count - 1] ?? 0;
     this.steps = STEPS_M.filter((s) => total / s <= MAX_FINE);
+    this.seeds = crossingSeeds(track.t, track.depth);
     const geo = new THREE.BufferGeometry();
     this.marks = new THREE.Mesh(
       geo,
@@ -127,20 +142,28 @@ export class StreamlineLayer {
     if (have) return have;
     const tr = this.track;
     const lines: DrawnLine[] = [];
-    // Longer lines stay half a spacing apart, the earlier line kept (Jobard and Lefer 1997).
-    const occ = this.reach > 0 ? new Occupancy(0.5 * step) : null;
-    const reach = occ
-      ? {
-          cells: this.reach,
-          cellAt: (e: number, n: number) => this.field.cellAt(e, n),
-          cellSize: (k: number) => this.field.cellSize(k),
-          near: (e: number, n: number) => occ.near(e, n),
-        }
-      : null;
-    for (const i of seedIndices(this.dist, step)) {
+    // Longer lines stay half a spacing apart from others at the same depth level, the earlier line kept (Jobard
+    // and Lefer 1997); a dive's column of lines, one per level, is never thinned.
+    const occs = new Map<number, Occupancy>();
+    for (const i of this.seeds) {
       const depth = tr.depth[i]!;
       const t = timeOf(tr, i);
       if (!Number.isFinite(depth) || !Number.isFinite(tr.east[i]!) || !Number.isFinite(tr.north[i]!)) continue;
+      let occ: Occupancy | null = null;
+      if (this.reach > 0) {
+        const key = Math.round(depth / CROSS_EVERY_M);
+        occ = occs.get(key) ?? new Occupancy(0.5 * step);
+        occs.set(key, occ);
+      }
+      const o = occ;
+      const reach = o
+        ? {
+            cells: this.reach,
+            cellAt: (e: number, n: number) => this.field.cellAt(e, n),
+            cellSize: (k: number) => this.field.cellSize(k),
+            near: (e: number, n: number) => o.near(e, n),
+          }
+        : null;
       const sample = (e: number, n: number) => {
         const s = this.field.sample(e, n, depth, t);
         return s ? ([s.u, s.v] as const) : null;
@@ -157,6 +180,7 @@ export class StreamlineLayer {
         line,
         i,
         depth,
+        t,
         shift: [oe - tr.east[i]!, on - tr.north[i]!, od - depth],
         east: s0[0],
         north: s0[1],
@@ -170,7 +194,9 @@ export class StreamlineLayer {
     const median = medianSpeed(lines.map((l) => l.line)) || 0.1;
     const gap = (MARK_GAP_PX * mPerPx) / median;
     for (const l of lines) holdMinGap(l.line, gap, MARK_MIN_GAP_PX * mPerPx);
-    const level: Level = { step, lines, gap, object: this.lineObject(lines) };
+    const vtx: number[] = [0];
+    for (const l of lines) vtx.push(vtx[vtx.length - 1]! + 2 * (l.line.east.length - 1));
+    const level: Level = { step, lines, vtx, gap, object: this.lineObject(lines) };
     level.object.visible = false;
     this.group.add(level.object);
     this.levels.set(step, level);
@@ -204,9 +230,18 @@ export class StreamlineLayer {
 
   /**
    * Draws the spacing for `unitsPerPixel` (scene units per screen pixel where the camera looks) and its marks.
-   * `dt` is the display time since the last frame (s), `still` holds the marks still.
+   * `dt` is the display time since the last frame (s), `still` holds the marks still. `cursor` (a sample index,
+   * fractional between samples) limits the lines to those within WINDOW_S of its time; null draws them all.
    */
-  update(exaggeration: number, unitsPerPixel: number, camera: THREE.PerspectiveCamera, size: { w: number; h: number }, dt: number, still: boolean): void {
+  update(
+    exaggeration: number,
+    unitsPerPixel: number,
+    camera: THREE.PerspectiveCamera,
+    size: { w: number; h: number },
+    dt: number,
+    still: boolean,
+    cursor: number | null = null,
+  ): void {
     const step =
       this.steps.find((s) => (s * this.unit) / unitsPerPixel >= SPACING * ARROW_PX) ?? this.steps[this.steps.length - 1];
     const level = step != null ? this.level(step) : null;
@@ -219,11 +254,38 @@ export class StreamlineLayer {
     }
     level.object.visible = true;
     level.object.scale.y = exaggeration;
+    this.range = this.window(level, cursor);
+    const [j0, j1] = this.range;
+    level.object.geometry.setDrawRange(level.vtx[j0]!, level.vtx[j1]! - level.vtx[j0]!);
     // The clock: one display second is viewWidth / 20 s of travel, so 1 m/s crosses the view in 20 s.
     const mPerPx = unitsPerPixel / this.unit;
     if (!still && dt > 0) this.clock += Math.min(dt, 0.1) * travelPerDisplay(size.w * mPerPx);
     const phase = markPhase(this.clock, level.gap, still);
     this.buildMarks(level, phase, exaggeration, camera, size.h, mPerPx);
+  }
+
+  /** The shown lines of a level: those in the cursor's window. */
+  private inWindow(level: Level): DrawnLine[] {
+    return level.lines.slice(this.range[0], this.range[1]);
+  }
+
+  /** The level's lines within WINDOW_S of the cursor's time, as [first, end); all of them without a cursor. */
+  private window(level: Level, cursor: number | null): [number, number] {
+    const n = level.lines.length;
+    if (cursor == null || !Number.isFinite(cursor) || this.track.count === 0) return [0, n];
+    const i = Math.min(this.track.count - 1, Math.max(0, Math.round(cursor)));
+    const tc = timeOf(this.track, i);
+    const first = (t: number) => {
+      let lo = 0;
+      let hi = n;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (level.lines[mid]!.t < t) lo = mid + 1;
+        else hi = mid;
+      }
+      return lo;
+    };
+    return [first(tc - WINDOW_S), first(tc + WINDOW_S + 1e-6)];
   }
 
   private buildMarks(level: Level, phase: number, exag: number, camera: THREE.PerspectiveCamera, heightPx: number, mPerPx: number): void {
@@ -237,7 +299,7 @@ export class StreamlineLayer {
     const widths = tailWidths();
     // Vertices per mark: two triangles per tail segment, the head's fan and the rim's ring.
     const perMark = FADES * 6 + SIDES * 3 + SIDES * 6;
-    const most = level.lines.reduce((n, l) => n + Math.ceil(l.line.tau[l.line.tau.length - 1]! / level.gap) + 1, 0);
+    const most = this.inWindow(level).reduce((n, l) => n + Math.ceil(l.line.tau[l.line.tau.length - 1]! / level.gap) + 1, 0);
     const need = Math.min(MAX_MARKS, most) * perMark;
     if (this.positions.length < need * 3) {
       this.positions = new Float32Array(need * 3);
@@ -304,7 +366,7 @@ export class StreamlineLayer {
       }
     };
     const head = new THREE.Vector3();
-    for (const l of level.lines) {
+    for (const l of this.inWindow(level)) {
       for (const s of markHeads(l.line, phase, level.gap)) {
         if (v + perMark > cap) break;
         scene(l, s, head);
@@ -373,7 +435,7 @@ export class StreamlineLayer {
     const a = new THREE.Vector3();
     let best: DrawnLine | null = null;
     let bestD = tolPx * tolPx;
-    for (const l of level.lines) {
+    for (const l of this.inWindow(level)) {
       const { east, north } = l.line;
       const yv = -(l.depth + l.shift[2]) * exaggeration * u;
       let prev: [number, number, number] | null = null;

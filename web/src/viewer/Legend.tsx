@@ -72,7 +72,7 @@ function ArrowKey({ model, tilt, lines = null }: { model: OceanModel; tilt: numb
       <p className="mb-0.5">{lines ? "Current lines (m/s)" : "Current arrows (m/s)"}</p>
       {lines ? (
         <p className="-mt-0.5 mb-0.5 opacity-80">
-          {modelPhrase(model)} on its own cells, at the animal's depth
+          {modelPhrase(model)} on its own cells, where the track crosses each 25 m of depth (or hourly), within 1 h of the cursor
           {lines.reach ? `, reaching ${lines.reach} ${lines.reach === 1 ? "cell" : "cells"} each way` : ""}; marks{" "}
           {lines.moving ? "move with the water, 1 m/s across the view in 20 s" : "held still"}
         </p>

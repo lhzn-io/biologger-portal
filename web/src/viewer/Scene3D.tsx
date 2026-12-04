@@ -691,7 +691,7 @@ export default function Scene3D({
         if (lo.on) {
           st.lines.setReach(lo.reach);
           const size = { w: el.clientWidth || 600, h: el.clientHeight || 400 };
-          st.lines.update(st.exag, perPixel(camera.position.distanceTo(nav.controls.getTarget(lookAt))), camera, size, shown ? dt : 0, !lo.move);
+          st.lines.update(st.exag, perPixel(camera.position.distanceTo(nav.controls.getTarget(lookAt))), camera, size, shown ? dt : 0, !lo.move, st.cursor);
         }
       }
       if (st.thermo) {

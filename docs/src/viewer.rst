@@ -535,8 +535,13 @@ tracing where the flow carries a particle;
   sigma layers) at the animal's depth and the model hour of the sample they start from
   (:src:`web/src/viewer/streamlines.ts`, :src:`web/src/viewer/currentField.ts`). Element values are averaged to
   the triangles' corners and interpolated linearly inside each triangle, in depth between layer centers, and in
-  time between model hours. A line starts on the track at the arrows' spacing (so it crosses the track where an
-  arrow would sit) and reaches up to 0.45 of that spacing each way; it stops at the edge of the cells kept around
+  time between model hours. A line starts on the track wherever the animal crosses a multiple of 25 m of depth,
+  going down or up, and once an hour where it crosses none (in the mixed layer, say). A dive therefore leaves a
+  column of lines, one per 25 m, each with the model's current at the moment the animal passed that depth, so the
+  model's time is read off the track's own timeline. A level that has started a line starts another only after
+  the animal has been 2 m away from it, so sensor jitter across a level counts once. Only the lines within an hour
+  of the cursor time are drawn, and they follow the cursor as the track plays. A line reaches up to 0.45 of the
+  arrows' spacing each way; it stops at the edge of the cells kept around
   the track (3 km), below the seafloor, or where the current falls under 1 cm/s. Unlike the evenly spaced
   streamlines of :cite:t:`jobard1997evenly`, which fill the plane, these are seeded only along the track; they are
   faint (opacity 0.15) and colored by the speed where they cross the track. Along each line, marks with a solid head and a tapering tail sit at even travel times, as
@@ -546,8 +551,8 @@ tracing where the flow carries a particle;
   reduced motion. To see more of the field around the track, "Line length" lets each half of a line run on
   through 1 or 2 of the model's cells past the one it starts in (``reach=1`` or ``reach=2`` in the link), and
   never shorter than the usual 0.45 of the spacing. Lines that long can meet, so, as in
-  :cite:t:`jobard1997evenly`, a line is cut short where it comes within half a spacing of one already drawn, and
-  a seed that close starts none. Hover a line for the current at the track. The lines show the model's flow at one instant
+  :cite:t:`jobard1997evenly`, a line is cut short where it comes within half a spacing of one already drawn at
+  the same 25 m level, and a seed that close starts none. Hover a line for the current at the track. The lines show the model's flow at one instant
   and one depth, not where the water goes over the following hours. They come from the native cells, while the
   applied correction (and so the arrows and the track) used forcingkit's 0.002 degree regrid of the same model;
   the two agree to about 1 cm/s below 100 m and can differ by several cm/s nearer the surface.
