@@ -129,13 +129,18 @@ export interface StreamlineSeed {
   speed: number;
 }
 
-/** The tooltip for one streamline: where it was seeded and the model's current there, from its own cells. */
-export function streamlineLines(track: Track, l: StreamlineSeed, label: string): string[] {
-  return [
-    `current streamline at ${fmt(l.depth, 0)} m, traced on the model's cells`,
-    `${utc(track, l.i)} UTC`,
-    `${fmt(l.speed, 2)} m/s toward ${fmt(towardDeg(l.east, l.north), 0)} deg at the track (${label})`,
-  ];
+/**
+ * The tooltip for one current line: the time and depth it starts at on the track; the model's current there,
+ * horizontal (speed and direction toward), then vertical when the track carries it; the source (`source`); and the
+ * upstream product and retrieval time (`provenance`) when the field names them.
+ */
+export function streamlineLines(track: Track, l: StreamlineSeed, source: string, provenance: string | null = null): string[] {
+  const up = track.current?.up?.[l.i];
+  const out = [`${utc(track, l.i)} UTC, ${fmt(l.depth, 0)} m`, `horizontal ${fmt(l.speed, 2)} m/s toward ${fmt(towardDeg(l.east, l.north), 0)} deg`];
+  if (up != null && Number.isFinite(up)) out.push(`vertical ${upText(up)}`);
+  out.push(source);
+  if (provenance) out.push(provenance);
+  return out;
 }
 
 /** The tooltip for one current arrow: the stretch of track it averages, from its start time. */

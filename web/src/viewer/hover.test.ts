@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { stretchArrows } from "./currentArrows";
-import { arrowLines, duration, hoverSample, sampleLines, segmentDistance2, type Projector } from "./hover";
+import { arrowLines, duration, hoverSample, sampleLines, segmentDistance2, streamlineLines, type Projector } from "./hover";
 import { parseTrack, type TrackManifest } from "./track";
 
 /** Scene x and y are taken as screen px; z as distance from the camera. */
@@ -86,5 +86,18 @@ describe("hover text", () => {
       "no model value for 50% of it",
     ]);
     expect([duration(20), duration(900), duration(9000)]).toEqual(["20 s", "15 min", "2.5 h"]);
+  });
+
+  it("describes a current line: time and depth, horizontal then vertical current, source", () => {
+    const tr = track(120);
+    const seed = { i: 60, depth: 42, east: 0.1, north: 0, speed: 0.1 };
+    expect(streamlineLines(tr, seed, "NECOFS/UMASSD, FVCOM GOM7", "necofs_history, 2026-11-25 14:03 UTC")).toEqual([
+      "2022-08-13 02:38:00 UTC, 42 m",
+      "horizontal 0.10 m/s toward 90 deg",
+      "vertical 0.12 cm/s down",
+      "NECOFS/UMASSD, FVCOM GOM7",
+      "necofs_history, 2026-11-25 14:03 UTC",
+    ]);
+    expect(streamlineLines(tr, { ...seed, i: 10 }, "x")).toEqual(["2022-08-13 02:37:10 UTC, 42 m", "horizontal 0.10 m/s toward 90 deg", "x"]);
   });
 });

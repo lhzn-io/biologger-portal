@@ -128,4 +128,14 @@ describe("CurrentField.sample", () => {
     const { meta, mesh, days } = encodeCurrentField(gridField({ n: 1, size: 1, flow: () => [0, 0] }));
     expect(() => new CurrentField({ ...meta, schema: "current-field-v0" }, mesh, days)).toThrow(/schema/);
   });
+
+  it("names the upstream product and retrieval time when the field records them", () => {
+    const { meta, mesh, days } = encodeCurrentField(gridField({ n: 1, size: 1, flow: () => [0, 0] }));
+    expect(new CurrentField(meta, mesh, days).provenance).toBeNull();
+    const withModel = (extra: object) => new CurrentField({ ...meta, model: { ...meta.model, ...extra } }, mesh, days).provenance;
+    expect(withModel({ product: "necofs_history", retrieved_utc: "2026-11-25T14:03:27Z" })).toBe("necofs_history, 2026-11-25 14:03 UTC");
+    expect(
+      withModel({ product: ["necofs_history", "necofs_gom7_archive"], retrieved_utc: ["2026-11-25T14:03:00+00:00", "2026-12-07T14:29:24+00:00"] }),
+    ).toBe("necofs_history+necofs_gom7_archive, 2026-12-07 14:29 UTC");
+  });
 });

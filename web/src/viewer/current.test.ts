@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CURRENTS_RAMP, CURRENTS_RAMP_DARK } from "@lhzn-io/timecharts/currents-ramp";
-import { currentColor, currentRampColor, currentScale, donorAgency, donorCredit, donorName, modelFromParams, modelPhrase, towardDeg } from "./current";
+import { currentColor, currentRampColor, currentScale, donorAgency, donorCredit, donorName, modelFromParams, modelPhrase, modelSource, towardDeg } from "./current";
 import { readPageLink } from "./link";
 import { readoutAt } from "./readout";
 import { parseTrack, type TrackManifest } from "./track";
@@ -115,6 +115,13 @@ describe("ocean credits", () => {
     expect(donorAgency("necofs")).toBe("NECOFS/UMASSD");
     expect(donorAgency({ id: "necofs", label: "NECOFS (FVCOM GOM7)", credit: "NECOFS/UMASSD (field)", wSource: null, caveat: null })).toBe("NECOFS/UMASSD (field)");
     expect(donorAgency("othermodel")).toBe("othermodel model");
+  });
+
+  it("gives a model's source: who makes it, and the configuration its label names", () => {
+    expect(modelSource({ id: "necofs", label: "NECOFS (FVCOM GOM7)", credit: "NECOFS/UMASSD", wSource: null, caveat: null })).toBe(
+      "NECOFS/UMASSD, FVCOM GOM7",
+    );
+    expect(modelSource("necofs")).toBe("NECOFS/UMASSD");
   });
 
   it("credits NECOFS to UMass Dartmouth, and names unknown donors", () => {

@@ -22,7 +22,7 @@ import type { TrackColor } from "./link";
 import { temperatureColor } from "./temperature";
 import { EARTH_RADIUS_M, indexAt, strideIndices, type Track } from "./track";
 import { arrowLines, hoverSample, projector, sampleLines, streamlineLines } from "./hover";
-import { modelPhrase } from "./current";
+import { modelSource } from "./current";
 import { nearestSample } from "./pick";
 import { holdViewForWheel } from "./wheel";
 import { nearestToCenter } from "./orbitPivot";
@@ -511,6 +511,11 @@ export default function Scene3D({
     tip.className =
       "pointer-events-none absolute z-10 hidden rounded border border-line bg-panel/90 px-1.5 py-1 font-mono text-[10px] leading-snug whitespace-pre text-ink";
     el.appendChild(tip);
+    // While a current line's tooltip shows, a ring on the track where the line starts: the point its values are for.
+    const ring = document.createElement("div");
+    ring.className =
+      "pointer-events-none absolute z-10 hidden h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow";
+    el.appendChild(ring);
 
     // North: a compass rose that turns with the camera, its arrow at north as the view shows it (up when looking
     // north). Looking down from above, as on a chart, it stays true; looking level, it gives the bearing ahead.
@@ -533,6 +538,7 @@ export default function Scene3D({
     const hideTip = () => {
       pointer = null;
       tip.classList.add("hidden");
+      ring.classList.add("hidden");
     };
     const onPointerMove = (e: PointerEvent) => {
       if (e.buttons || e.target !== renderer.domElement) return hideTip();
@@ -715,7 +721,10 @@ export default function Scene3D({
       }
       renderer.render(scene, camera);
       if (pointer && hoverOn.current) showHover(pointer[0], pointer[1]);
-      else tip.classList.add("hidden");
+      else {
+        tip.classList.add("hidden");
+        ring.classList.add("hidden");
+      }
       // The physics inspector, into its corner of the same canvas, at the same fractional playback position.
       const io = inspectorOn.current;
       st.inspector.setVisible(!!io);
@@ -733,21 +742,28 @@ export default function Scene3D({
       const ch = renderer.domElement.clientHeight;
       const project = projector(camera, cw, ch);
       let lines: string[] | null = null;
+      const ex = st.exag;
+      const at = (i: number, out: THREE.Vector3) => {
+        const e = track.east[i]!;
+        const d = track.depth[i]!;
+        const n = track.north[i]!;
+        return Number.isFinite(e) && Number.isFinite(d) && Number.isFinite(n) ? out.set(e * S, -d * ex * S, -n * S) : null;
+      };
       const arrow = arrowsOn.current && st.arrows ? st.arrows.hit(project, x, y) : null;
       const stream = !arrow && linesOn.current.on && st.lines ? st.lines.hit(project, x, y, st.exag) : null;
       if (arrow) lines = arrowLines(track, arrow.arrow, arrow.step);
-      else if (stream) lines = streamlineLines(track, stream.line, modelPhrase(track.current?.model ?? st.lines!.model));
+      else if (stream) lines = streamlineLines(track, stream.line, modelSource(st.lines!.model), st.lines!.provenance);
       else {
-        const ex = st.exag;
-        const at = (i: number, out: THREE.Vector3) => {
-          const e = track.east[i]!;
-          const d = track.depth[i]!;
-          const n = track.north[i]!;
-          return Number.isFinite(e) && Number.isFinite(d) && Number.isFinite(n) ? out.set(e * S, -d * ex * S, -n * S) : null;
-        };
         const i = hoverSample(st.lineIdx, at, project, x, y);
         if (i != null) lines = [...sampleLines(track, dem, i), ...(onSeekRef.current ? ["double-click: move the cursor here"] : [])];
       }
+      const seat = stream ? at(stream.line.i, new THREE.Vector3()) : null;
+      const sp = seat ? project(seat) : null;
+      if (sp) {
+        ring.style.left = `${sp[0]}px`;
+        ring.style.top = `${sp[1]}px`;
+        ring.classList.remove("hidden");
+      } else ring.classList.add("hidden");
       if (!lines) {
         tip.classList.add("hidden");
         return;
@@ -775,6 +791,7 @@ export default function Scene3D({
       el.removeEventListener("pointerdown", hideTip);
       el.removeEventListener("wheel", hideTip);
       tip.remove();
+      ring.remove();
       compass.remove();
       if (viewRef) viewRef.current = null;
       st.inspector.dispose();

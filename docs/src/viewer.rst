@@ -608,7 +608,10 @@ Hover readout
 Resting the pointer on the track in the 3D view shows that sample's values: time, depth and height above the
 seafloor, heading and pitch, ODBA, the through-water speed dead reckoning used, the applied current, and the
 model's vertical current where the model gives one (:src:`web/src/viewer/hover.ts`). On a current arrow it shows what the arrow stands for: the mean current over its
-stretch of track, the stretch's length and time span, and how much of it had no model value. Double-click the
+stretch of track, the stretch's length and time span, and how much of it had no model value. On a current line it shows the time and depth where the
+line starts on the track, the model's current there (horizontal speed and direction, then the vertical current where
+the model gives one), the model's source, and the upstream product and the time it was retrieved where the field
+records them; a ring marks that point on the track. Double-click the
 track to move the cursor there. An arrow's readout includes its mean vertical current where the model gives one. The readout hides while dragging the view; turn it off under Controls ("Hover
 readout"), a setting kept in the page's link.
 

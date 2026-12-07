@@ -41,7 +41,7 @@ export interface CurrentFieldHourMeta {
 
 export interface CurrentFieldMeta {
   schema: string;
-  model: { source: string; label: string; credit: string };
+  model: { source: string; label: string; credit: string; product?: string | string[]; retrieved_utc?: string | string[] };
   store_schema?: string;
   radius_m: number;
   /** The model's sigma layer count. */
@@ -125,6 +125,21 @@ export class CurrentField {
   get model(): OceanModel {
     const m = this.meta.model;
     return { id: m.source || null, label: m.label || null, credit: m.credit || null, wSource: null, caveat: null };
+  }
+
+  /**
+   * The upstream product and when it was last retrieved, "necofs_history, 2026-11-25 14:03 UTC", from the field's
+   * optional `model.product` (a product id, or several joined with "+") and `model.retrieved_utc` (an ISO time, or
+   * the first and last of several: the last is shown); null when the field names neither.
+   */
+  get provenance(): string | null {
+    const { product, retrieved_utc: r } = this.meta.model;
+    const iso = Array.isArray(r) ? r[r.length - 1] : r;
+    const d = iso ? new Date(iso) : null;
+    const at = d && !Number.isNaN(d.getTime()) ? `${d.toISOString().slice(0, 16).replace("T", " ")} UTC` : (iso ?? null);
+    const name = Array.isArray(product) ? product.join("+") : product;
+    const parts = [name || null, at].filter(Boolean);
+    return parts.length ? parts.join(", ") : null;
   }
 
   /** The first and last model hour (Unix s), or null when there is none. */

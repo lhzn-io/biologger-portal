@@ -55,6 +55,17 @@ export function donorAgency(model: ModelRef): string {
   return (id && DONOR_AGENCIES[id]) || modelPhrase(model);
 }
 
+/**
+ * A model's source, briefly: who makes it and, when its label ends in a parenthesis, the configuration named there
+ * ("NECOFS/UMASSD, FVCOM GOM7" for the label "NECOFS (FVCOM GOM7)").
+ */
+export function modelSource(model: ModelRef): string {
+  const agency = donorAgency(model);
+  const label = typeof model === "object" ? model?.label : null;
+  const inner = label?.match(/\(([^()]+)\)\s*$/)?.[1];
+  return inner ? `${agency}, ${inner}` : agency;
+}
+
 /** A model's name: its own label, else forcingkit's name for the donor, else "an ocean model". */
 export function donorName(model: ModelRef): string {
   if (typeof model === "object" && model?.label) return model.label;

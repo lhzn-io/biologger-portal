@@ -414,6 +414,11 @@ export class StreamlineLayer {
     this.group.visible = on;
   }
 
+  /** The field's upstream product and retrieval time, when it names them. */
+  get provenance(): string | null {
+    return this.field.provenance;
+  }
+
   /** The ocean model the field comes from. */
   get model(): OceanModel {
     return this.field.model;
