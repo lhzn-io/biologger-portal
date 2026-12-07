@@ -62,8 +62,21 @@ const ARROW_KEY_MIN = 0.02;
 const ARROW_KEY_MAX = 3.1;
 const ARROW_TICKS = [0.02, 0.1, 0.5, 3.1];
 
-/** The current arrows' (or streamlines') key: the standard currents ramp on its log speed scale, both tables (by seafloor). */
-function ArrowKey({ model, tilt, lines = null }: { model: OceanModel; tilt: number | null; lines?: { moving: boolean; reach?: number } | null }) {
+/**
+ * The current arrows' (or streamlines') key: the standard currents ramp on its log speed scale, in the table drawn over
+ * the seafloor under the animal (`table`): the dark one over shallow (pale) seafloor, the light one over deep.
+ */
+function ArrowKey({
+  model,
+  tilt,
+  lines = null,
+  table,
+}: {
+  model: OceanModel;
+  tilt: number | null;
+  lines?: { moving: boolean; reach?: number } | null;
+  table: "light" | "dark";
+}) {
   const at = (f: number) => ARROW_KEY_MIN * (ARROW_KEY_MAX / ARROW_KEY_MIN) ** f;
   const bar = (table: "light" | "dark") =>
     `linear-gradient(to right, ${Array.from({ length: 13 }, (_, k) => `${css(currentRampColor(at(k / 12), table))} ${((k / 12) * 100).toFixed(1)}%`).join(", ")})`;
@@ -72,11 +85,9 @@ function ArrowKey({ model, tilt, lines = null }: { model: OceanModel; tilt: numb
     <div>
       <p className="mb-0.5 flex items-center gap-1">
         {lines ? "Current lines (m/s)" : "Current arrows (m/s)"}
-        {lines && (
-          <span className="pointer-events-auto">
-            <GuideLink to="viewer.html#current-direction" />
-          </span>
-        )}
+        <span className="pointer-events-auto">
+          <GuideLink to="viewer.html#current-direction" />
+        </span>
       </p>
       {lines ? (
         <p className="-mt-0.5 mb-0.5 opacity-80">
@@ -88,8 +99,7 @@ function ArrowKey({ model, tilt, lines = null }: { model: OceanModel; tilt: numb
           {tilt != null && `; tilted by the vertical current, x${tilt} like the depth`}
         </p>
       )}
-      <div className="h-1 rounded-t-sm" title="over shallow seafloor" style={{ background: bar("dark") }} />
-      <div className="h-1 rounded-b-sm" title="over deep seafloor" style={{ background: bar("light") }} />
+      <div className="h-1.5 rounded-sm" style={{ background: bar(table) }} />
       <div className="relative h-3 font-mono">
         {ARROW_TICKS.map((t, k) => (
           <span
@@ -117,6 +127,7 @@ export function Legend({
   arrows,
   lines = null,
   arrowTilt = null,
+  currentTable = "dark",
   temperature,
   temperatureMid = null,
   species,
@@ -130,6 +141,8 @@ export function Legend({
   lines?: { model: OceanModel; moving: boolean; reach?: number } | null;
   /** The arrows tilt with the vertical current: the scene's vertical exaggeration, else null. */
   arrowTilt?: number | null;
+  /** The current ramp's table over the seafloor under the animal: "light" over deep seafloor, else "dark". */
+  currentTable?: "light" | "dark";
   /** The track is colored by water temperature: its scale. */
   temperature?: TemperatureScale | null;
   /** The temperature scale's chosen middle (degC); null for halfway. */
@@ -178,8 +191,8 @@ export function Legend({
           ticks={current.ticks}
         />
       )}
-      {arrows && <ArrowKey model={arrows.model} tilt={arrowTilt} />}
-      {lines && <ArrowKey model={lines.model} tilt={null} lines={lines} />}
+      {arrows && <ArrowKey model={arrows.model} tilt={arrowTilt} table={currentTable} />}
+      {lines && <ArrowKey model={lines.model} tilt={null} lines={lines} table={currentTable} />}
     </div>
   );
 }

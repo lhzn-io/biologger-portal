@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { DEEP_M } from "../viewer/arrowLayer";
 import { Link, useParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { GuideLink } from "../components/GuideLink";
@@ -462,7 +463,7 @@ export default function TrackPage() {
       <CollectPanel id={`${key}:scene`} title={`3D view, ${depId}`} text={() => mapText(tr, dem.data ?? null, exag, scale, species, byOdba ? activity : null, byCurrent ? flow : null)}>
         <div ref={sceneBox} className={studio ? "fixed inset-0 z-[100] bg-[#0b1220]" : "relative h-[36rem] bg-[#0b1220]"}>
           <Scene3D track={tr} dem={dem.data ?? null} cursor={pos} exaggeration={exag} colorBy={colorBy} colorMax={colorMax} colorMin={colorMin} follow={following} chase={chasing} species={species} viewRef={view} linkWrite={linkWrite} inspector={inspector} onSeek={onCursor} currentArrows={arrows} currentField={field.data ?? null} streamlines={lines} marksMove={marksMove} lineReach={reachSet} arrowTilt={tiltSet ?? true} hover={hoverSet ?? true} colorMid={colorMid} thermoclines={thermo && hasThermocline} isotherm={tempMid} />
-          <Legend depth={colorBy === "depth" ? scale : null} activity={byOdba ? activity : null} current={byCurrent ? flow : null} temperature={byTemp ? thermal : null} temperatureMid={colorMid} arrows={arrows ? flow : null} lines={lines && field.data ? { model: tr.current?.model ?? field.data.model, moving: marksMove, reach: reachSet } : null} arrowTilt={tr.current?.up && (tiltSet ?? true) ? exag : null} species={species} />
+          <Legend depth={colorBy === "depth" ? scale : null} activity={byOdba ? activity : null} current={byCurrent ? flow : null} temperature={byTemp ? thermal : null} temperatureMid={colorMid} arrows={arrows ? flow : null} lines={lines && field.data ? { model: tr.current?.model ?? field.data.model, moving: marksMove, reach: reachSet } : null} arrowTilt={tr.current?.up && (tiltSet ?? true) ? exag : null} currentTable={r.seafloor_depth_m != null && r.seafloor_depth_m > DEEP_M ? "light" : "dark"} species={species} />
           <SceneControls
             onFocus={() => view.current?.focusAnimal()}
             studio={studio}

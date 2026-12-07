@@ -583,6 +583,11 @@ ramp has a table for light backgrounds and a twin for dark ones; the arrows take
 is behind them: the dark twin over shallow (pale) seafloor and on a light page, the light table over deep (dark)
 seafloor and on a dark page.
 
+Deep here means seafloor deeper than 1,500 m. The legend shows one bar, the table for the seafloor under the
+animal at the cursor, and swaps it when the animal crosses that depth. Lines and arrows elsewhere in view take
+the table for the seafloor under them, so the two can differ: the same speed is darker over the shelf than over
+the deep water.
+
 Line colors follow the same rule. Links from before the streamlines that turned the arrows off (``arrows=0``)
 open with the current off. The current display is meant to be read against the track's ODBA
 coloring: heading into the arrows at high ODBA is swimming against the current, low ODBA with the track bending
