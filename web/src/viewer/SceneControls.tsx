@@ -1,3 +1,4 @@
+import { GuideLink } from "../components/GuideLink";
 import { useState } from "react";
 import type { DepthScale } from "./dem";
 import type { InspectorFrame } from "./inspector";
@@ -145,7 +146,10 @@ export default function SceneControls({
   const [open, setOpen] = useState(false);
   return (
     <div className="absolute top-2 right-2 flex flex-col items-end gap-1 text-xs">
-      <div className="flex gap-1">
+      <div className="flex items-center gap-1">
+        <span className="rounded border border-line bg-panel/90 px-1.5 py-0.5">
+          <GuideLink to="viewer.html#moving-the-view" />
+        </span>
         <button type="button" className={btn} onClick={onFocus} title="Glide to the animal at the cursor time">
           Zoom to animal
         </button>

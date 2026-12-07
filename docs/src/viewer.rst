@@ -45,6 +45,12 @@ the position. In this release they are also read up to about 1 km north or south
 - a warning when the current correction did not converge (see
   `How the current enters a track <currents.html#how-the-current-enters-a-track>`_).
 
+.. _moving-the-view:
+
+**Moving the view.** Drag to pan, right-drag (or drag with two fingers) to orbit, and use the wheel to
+zoom; click the view, then W, A, S and D move it. The book button left of "Zoom to animal" over the 3D
+view links here.
+
 **Playback.** Speed is seconds of track per second of playback (1x is real time). Type a speed from
 0.1 to 86400 and press Enter, or step with the buttons or the up and down arrow keys. The camera
 setting applies while the track plays: Chase follows from behind and turns with the animal; Orbit

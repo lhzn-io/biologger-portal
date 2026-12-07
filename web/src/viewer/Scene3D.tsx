@@ -911,7 +911,6 @@ export default function Scene3D({
     <div
       ref={box}
       className="relative h-full min-h-80 w-full overflow-hidden rounded"
-      title="Drag to pan, right-drag or two fingers to orbit, wheel to zoom; click, then WASD to move"
     />
   );
 }
