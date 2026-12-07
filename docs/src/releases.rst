@@ -80,6 +80,17 @@ here. The code changes are on GitHub:
 - **Known issue.** Seafloor depths and the 3D terrain are read up to about 1 km north or south of the track in
   the middle of a terrain crop; track positions are not affected (see 0.4.7).
 
+.. _v0.5.4:
+
+0.5.4 (2026-12-07)
+------------------
+
+- **One bar in the current key.** The key for the current lines and arrows showed two ramp bars, the table
+  drawn over shallow seafloor above the one drawn over deep seafloor, which read as one ramp running dark to
+  light and back. It now shows one bar, the table for the seafloor under the animal at the cursor (the light
+  table deeper than 1,500 m), and swaps it as the animal crosses that depth. The arrows key gains the guide
+  button, and :doc:`viewer` ("Current direction") explains the two tables.
+
 .. _v0.5.3:
 
 0.5.3 (2026-12-04)
