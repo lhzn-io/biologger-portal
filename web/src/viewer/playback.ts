@@ -35,6 +35,31 @@ export function advance(pos: number, dt: number, speed: number, hz: number): num
   return pos + Math.max(0, dt) * speed * hz;
 }
 
+/** Seconds of track one press of Back moves the cursor. */
+export const BACK_S = 30;
+
+/**
+ * The position `seconds` of track before `pos` (a fractional sample index), from the samples' times so gaps count
+ * as the time they span; 0 at the track's start.
+ */
+export function rewind(pos: number, seconds: number, timeAt: (i: number) => number, count: number): number {
+  if (count < 2) return 0;
+  const i = Math.min(count - 1, Math.max(0, Math.floor(pos)));
+  const frac = Math.min(1, Math.max(0, pos - i));
+  const target = timeAt(i) + (i + 1 < count ? frac * (timeAt(i + 1) - timeAt(i)) : 0) - seconds;
+  if (target <= timeAt(0)) return 0;
+  let lo = 0;
+  let hi = i;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (timeAt(mid) <= target) lo = mid;
+    else hi = mid - 1;
+  }
+  const t0 = timeAt(lo);
+  const t1 = lo + 1 < count ? timeAt(lo + 1) : t0;
+  return t1 > t0 ? lo + Math.min(1, (target - t0) / (t1 - t0)) : lo;
+}
+
 /** The sample before a fractional position, and how far past it the position lies (0 to 1). */
 export function splitPosition(at: number, count: number): [number, number, number] {
   const last = Math.max(0, count - 1);

@@ -24,7 +24,7 @@ import SceneControls from "../viewer/SceneControls";
 import { logVisit } from "../lib/visits";
 import { odbaScale } from "../viewer/activity";
 import { currentScale } from "../viewer/current";
-import { advance, DEFAULT_SPEED, parseSpeed, SPEED_STEPS, speedLabel, stepSpeed } from "../viewer/playback";
+import { advance, BACK_S, DEFAULT_SPEED, parseSpeed, rewind, SPEED_STEPS, speedLabel, stepSpeed } from "../viewer/playback";
 import { DEFAULT_CHART_PICK, DEFAULT_PLAY_CAMERA, DEFAULT_TRACK_COLOR, PLAY_CAMERAS, readPageLink, writePageLink, type ChartPick, type CurrentDisplay, type LineReach, type PlayCamera, type TrackColor } from "../viewer/link";
 import { CURRENT_FIELD_SCHEMA, loadCurrentField } from "../viewer/currentField";
 import type { InspectorCamera, InspectorFrame } from "../viewer/inspector";
@@ -36,6 +36,10 @@ import { layerDepths, thermoclines } from "../viewer/thermocline";
 import { indexAt, loadTrack, timeOf } from "../viewer/track";
 import { lengthText, speedText as currentSpeedText, tempText, useUnits } from "../lib/units";
 import { describeMethods, methodsText } from "../viewer/methods";
+
+/** Back held: the first repeat after this long (ms), then one every BACK_REPEAT_MS. */
+const BACK_HOLD_MS = 400;
+const BACK_REPEAT_MS = 250;
 
 const PLAY_CAMERA_LABELS: Record<PlayCamera, string> = { free: "Free", chase: "Chase", orbit: "Orbit" };
 
@@ -240,6 +244,42 @@ export default function TrackPage() {
     frame = requestAnimationFrame(step);
     return () => cancelAnimationFrame(frame);
   }, [tr, playing, speed]);
+  // Back: BACK_S of track per press, playing or paused. Held, it repeats; J does the same from the keyboard.
+  const back = useCallback(() => {
+    if (!tr) return;
+    setCursor((prev) => rewind(prev ?? (initial.time != null ? indexAt(tr, initial.time) : 0), BACK_S, (i) => timeOf(tr, i), tr.count));
+  }, [tr, initial.time]);
+  const backHold = useRef<number | null>(null);
+  const stopBack = useCallback(() => {
+    if (backHold.current != null) window.clearTimeout(backHold.current);
+    backHold.current = null;
+  }, []);
+  const startBack = useCallback(() => {
+    stopBack();
+    back();
+    logVisit("action", "back");
+    const again = (ms: number) => {
+      backHold.current = window.setTimeout(() => {
+        back();
+        again(BACK_REPEAT_MS);
+      }, ms);
+    };
+    again(BACK_HOLD_MS);
+  }, [back, stopBack]);
+  useEffect(() => stopBack, [stopBack]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "j" && e.key !== "J") return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const el = e.target as HTMLElement | null;
+      if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
+      e.preventDefault();
+      back();
+      if (!e.repeat) logVisit("action", "back");
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [back]);
   useEffect(() => {
     const onChange = () => setFullscreen(!!sceneBox.current && document.fullscreenElement === sceneBox.current);
     document.addEventListener("fullscreenchange", onChange);
@@ -295,6 +335,27 @@ export default function TrackPage() {
   // Play, speed and camera: under the 3D view and, in studio or full screen, inside it.
   const playbar = (
     <>
+          <button
+            type="button"
+            className="rounded border border-line px-3 py-1.5 text-sm text-ink select-none hover:border-accent hover:text-accent"
+            onPointerDown={(e) => {
+              if (e.button === 0) startBack();
+            }}
+            onPointerUp={stopBack}
+            onPointerLeave={stopBack}
+            onPointerCancel={stopBack}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                back();
+                if (!e.repeat) logVisit("action", "back");
+              }
+            }}
+            aria-label={`Back ${BACK_S} seconds of track`}
+            title={`Back ${BACK_S} s of track; hold to keep going (J)`}
+          >
+            −{BACK_S}s
+          </button>
           <Button kind="plain" onClick={() => {
             setCursor(pos);
             if (!playing) {

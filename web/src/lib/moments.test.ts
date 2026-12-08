@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defaultTitle, momentMailto, sharesText, splitEmails } from "./moments";
+import { addAddresses, defaultTitle, momentMailto, sharesText, splitEmails } from "./moments";
 
 const m = {
   title: "Morning descent",
@@ -52,4 +52,22 @@ it("reads the share box", () => {
   expect(splitEmails(" larry@whoi.edu, cam@whoi.edu;x@y.org \n")).toEqual(["larry@whoi.edu", "cam@whoi.edu", "x@y.org"]);
   expect(sharesText(["a@b.org", "*", "c@d.org"])).toEqual({ emails: "a@b.org, c@d.org", everyone: true });
   expect(sharesText(undefined)).toEqual({ emails: "", everyone: false });
+});
+
+describe("the share box", () => {
+  it("turns finished addresses into chips, once and lower case, and keeps the one being typed", () => {
+    expect(addAddresses(["cam@whoi.edu"], "Larry@Whoi.edu, cam@whoi.edu la", "me@x.org")).toEqual({
+      chips: ["cam@whoi.edu", "larry@whoi.edu"],
+      rest: "la",
+      self: false,
+    });
+  });
+
+  it("takes the last address when done", () => {
+    expect(addAddresses([], "cam@whoi.edu", undefined, true)).toEqual({ chips: ["cam@whoi.edu"], rest: "", self: false });
+  });
+
+  it("leaves out the visitor's own address and says so", () => {
+    expect(addAddresses([], "ME@x.org,", "me@x.org")).toEqual({ chips: [], rest: "", self: true });
+  });
 });

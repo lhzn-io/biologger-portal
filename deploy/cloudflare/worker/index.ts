@@ -9,11 +9,12 @@
  *                           optionally for one deployment (&deployment=)
  *   POST /api/moments       save a moment
  *   PATCH, DELETE /api/moments/<id>   edit (title, note, shares) or delete one; its owner only
+ *   GET  /api/people        the visitor's own address and everyone who has signed in, for the share box
  *
  * The daily cron deletes visit rows older than RETENTION_DAYS; moments stay until their owner deletes them.
  */
 import { guardAsset } from "./assets";
-import { canSee, EVERYONE, isoSeconds, MAX_MOMENT_BODY, momentId, parseCreate, parseEdit, type MomentRow } from "./moments";
+import { canSee, EVERYONE, isoSeconds, MAX_MOMENT_BODY, momentId, parseCreate, parseEdit, peopleList, resolveShares, type MomentRow } from "./moments";
 import { MAX_BODY, parseVisit, RETENTION_DAYS, retentionCutoff, verifyAccessToken, type AccessCerts } from "./visits";
 
 interface D1Statement {
@@ -95,6 +96,25 @@ async function readVisits(request: Request, env: Env): Promise<Response> {
 
 const MOMENT_COLUMNS = "m.id, m.owner, m.deployment_id, m.run_id, m.t, m.path, m.title, m.note, m.created_utc, m.updated_utc";
 
+/** Alias to sign-in address, for these addresses (all aliases when none are given). */
+async function aliasesFor(env: Env, emails?: string[]): Promise<Map<string, string>> {
+  if (emails && !emails.length) return new Map();
+  const sql = emails ? `SELECT alias, email FROM email_aliases WHERE alias IN (${emails.map(() => "?").join(", ")})` : "SELECT alias, email FROM email_aliases";
+  const { results } = await env.VISITS.prepare(sql)
+    .bind(...(emails ?? []))
+    .all<{ alias: string; email: string }>();
+  return new Map(results.map((r) => [r.alias, r.email]));
+}
+
+/** Everyone who has signed in (the visit log's retention window, and moment owners), and the visitor. */
+async function people(env: Env, email: string): Promise<Response> {
+  const seen = await env.VISITS.prepare("SELECT DISTINCT email FROM visits WHERE email IS NOT NULL UNION SELECT DISTINCT owner FROM moments").all<{
+    email: string;
+  }>();
+  const aliases = await aliasesFor(env);
+  return json({ me: email, people: peopleList([email, ...seen.results.map((r) => r.email)], aliases) });
+}
+
 async function sharesOf(env: Env, id: string): Promise<string[]> {
   const { results } = await env.VISITS.prepare("SELECT email FROM moment_shares WHERE moment_id = ? ORDER BY email")
     .bind(id)
@@ -125,10 +145,11 @@ async function listMoments(request: Request, env: Env, email: string): Promise<R
   if (scope === "shared") {
     const { results } = await env.VISITS.prepare(
       `SELECT ${MOMENT_COLUMNS} FROM moments m WHERE m.owner != ?${depClause}
-         AND EXISTS (SELECT 1 FROM moment_shares s WHERE s.moment_id = m.id AND s.email IN (?, ?))
+         AND EXISTS (SELECT 1 FROM moment_shares s WHERE s.moment_id = m.id
+           AND (s.email IN (?, ?) OR s.email IN (SELECT alias FROM email_aliases WHERE email = ?)))
        ORDER BY m.t LIMIT ?`,
     )
-      .bind(email, ...depArgs, email, EVERYONE, MOMENTS_PAGE)
+      .bind(email, ...depArgs, email, EVERYONE, email, MOMENTS_PAGE)
       .all<MomentRow>();
     return json({ moments: results });
   }
@@ -165,6 +186,7 @@ async function changeMoment(request: Request, env: Env, email: string, id: strin
   if (read instanceof Response) return read;
   const edit = parseEdit(read.body, email);
   if (edit === "bad") return json({ detail: "not a moment edit" }, 400);
+  if (edit.shares) edit.shares = resolveShares(edit.shares, await aliasesFor(env, edit.shares), email);
   const next: MomentRow = { ...row, title: edit.title ?? row.title, note: edit.note ?? row.note, updated_utc: isoSeconds(new Date()) };
   const statements = [
     env.VISITS.prepare("UPDATE moments SET title = ?, note = ?, updated_utc = ? WHERE id = ?").bind(next.title, next.note, next.updated_utc, id),
@@ -197,6 +219,11 @@ export default {
     if (pathname === "/api/visit") return request.method === "POST" ? logVisit(request, env) : new Response(null, { status: 405 });
     if (pathname === "/api/admin/visits") return request.method === "GET" ? readVisits(request, env) : new Response(null, { status: 405 });
     if (pathname === "/api/moments" || pathname.startsWith("/api/moments/")) return moments(request, env, pathname);
+    if (pathname === "/api/people") {
+      if (request.method !== "GET") return new Response(null, { status: 405 });
+      const email = accessEmail(request);
+      return email ? people(env, email) : json({ detail: "the people list needs a Cloudflare Access sign-in" }, 401);
+    }
     if (pathname.startsWith("/api/")) return new Response(null, { status: 404 });
     const served = await env.ASSETS.fetch(request);
     return guardAsset(pathname, served);

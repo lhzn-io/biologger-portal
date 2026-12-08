@@ -110,6 +110,24 @@ export function canSee(row: Pick<MomentRow, "owner">, shares: string[], email: s
   return row.owner === email || shares.includes(email) || shares.includes(EVERYONE);
 }
 
+/**
+ * A parsed share list with aliases replaced by the sign-in address they stand for (`aliases`: alias to sign-in), then
+ * without repeats or the owner, so a share with one of the owner's own other addresses is dropped too.
+ */
+export function resolveShares(shares: string[], aliases: ReadonlyMap<string, string>, owner: string): string[] {
+  return [...new Set(shares.map((s) => aliases.get(s) ?? s))].filter((s) => s !== owner);
+}
+
+/** The people list for the share box: sign-ins seen, sorted, without aliases and without `*`. */
+export function peopleList(emails: Iterable<string>, aliases: ReadonlyMap<string, string>): string[] {
+  const out = new Set<string>();
+  for (const e of emails) {
+    const v = (aliases.get(e) ?? e).trim().toLowerCase();
+    if (v && v !== EVERYONE && EMAIL.test(v)) out.add(v);
+  }
+  return [...out].sort();
+}
+
 /** The id in /api/moments/<id>, or null. */
 export function momentId(pathname: string): string | null {
   const m = /^\/api\/moments\/([0-9a-f-]{36})$/.exec(pathname);

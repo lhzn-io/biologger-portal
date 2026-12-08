@@ -9,6 +9,7 @@ export const RETENTION_DAYS = 180;
 /** The actions the viewer reports; anything else is refused. */
 export const ACTIONS = [
   "play",
+  "back",
   "camera",
   "speed",
   "track_color",

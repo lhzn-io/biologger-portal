@@ -88,6 +88,35 @@ export function useMomentActions() {
   };
 }
 
+/** The visitor's own address and everyone who has signed in to the published viewer, for the share box. */
+export function usePeople() {
+  return useQuery({
+    queryKey: ["people"],
+    queryFn: () => call<{ me: string; people: string[] }>("/api/people"),
+    enabled: momentsAvailable(),
+    staleTime: 10 * 60_000,
+  });
+}
+
+/**
+ * The share box after `text` is typed into it: each finished address (followed by a comma, semicolon, space, or
+ * `done`) joins `chips` once, lower case; the visitor's own address is left out and reported. `rest` is what stays
+ * in the box.
+ */
+export function addAddresses(chips: string[], text: string, me: string | undefined, done = false): { chips: string[]; rest: string; self: boolean } {
+  const parts = text.split(/[\s,;]+/);
+  const rest = done ? "" : (parts.pop() ?? "");
+  const out = [...chips];
+  let self = false;
+  for (const p of parts) {
+    const e = p.trim().toLowerCase();
+    if (!e) continue;
+    if (me && e === me) self = true;
+    else if (!out.includes(e)) out.push(e);
+  }
+  return { chips: out, rest, self };
+}
+
 /** The moment's time as on the readout: `2025-08-28 09:20:00` (UTC). */
 export const momentTime = (t: number): string => new Date(t * 1000).toISOString().slice(0, 19).replace("T", " ");
 

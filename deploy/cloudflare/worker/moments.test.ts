@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canSee, MAX_NOTE, MAX_SHARES, MAX_TITLE, momentId, parseCreate, parseEdit, parseShares } from "./moments";
+import { canSee, MAX_NOTE, MAX_SHARES, MAX_TITLE, momentId, parseCreate, parseEdit, parseShares, peopleList, resolveShares } from "./moments";
 
 const NOW = new Date("2026-12-01T15:04:05.678Z");
 const ID = "2b0c7c1e-3f1a-4a5e-9d2c-0e6b3a1f4c55";
@@ -90,4 +90,31 @@ it("reads a moment id from its path", () => {
   expect(momentId(`/api/moments/${ID}`)).toBe(ID);
   expect(momentId("/api/moments/1; DROP TABLE moments")).toBeNull();
   expect(momentId(`/api/moments/${ID}/x`)).toBeNull();
+});
+
+describe("aliases and the people list", () => {
+  const aliases = new Map([
+    ["old@example.org", "new@example.com"],
+    ["larry@home.net", "larry@whoi.edu"],
+  ]);
+
+  it("stores a share with an alias under the sign-in address, once", () => {
+    expect(resolveShares(["old@example.org", "new@example.com", "cam@whoi.edu", "*"], aliases, "larry@whoi.edu")).toEqual([
+      "new@example.com",
+      "cam@whoi.edu",
+      "*",
+    ]);
+  });
+
+  it("drops the owner's own other addresses", () => {
+    expect(resolveShares(["larry@home.net", "cam@whoi.edu"], aliases, "larry@whoi.edu")).toEqual(["cam@whoi.edu"]);
+  });
+
+  it("lists sign-ins sorted, aliases folded in, without everyone or junk", () => {
+    expect(peopleList(["larry@whoi.edu", "old@example.org", "Cam@WHOI.edu", "*", "", "not-an-email", "larry@home.net"], aliases)).toEqual([
+      "cam@whoi.edu",
+      "larry@whoi.edu",
+      "new@example.com",
+    ]);
+  });
 });

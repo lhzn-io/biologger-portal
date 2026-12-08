@@ -71,7 +71,9 @@ kept in this browser. Short labels carry the settings; resting the pointer on on
 a book button opens the guide's section on it. The panel stays inside the view and scrolls when it is taller.
 
 **Playback.** Play, Speed and Camera sit under the 3D view, and at its bottom left in studio or full screen.
-Speed is seconds of track per second of playback (1x is real time). Type a speed from
+*−30s*, left of Play, moves the animal 30 seconds of track back, playing or paused; held down, it
+keeps stepping back four times a second, and J does the same from the keyboard (not while typing in
+a box). Speed is seconds of track per second of playback (1x is real time). Type a speed from
 0.1 to 86400 and press Enter, or step with the buttons or the up and down arrow keys. The camera
 setting applies while the track plays: Chase follows from behind and turns with the animal; Orbit
 stays on the animal at the angle you set (drag, or click the view and use A and D to turn, W and S to
@@ -691,9 +693,14 @@ point, press *Done*, move the cursor, and press *Save moment* again.
 Sharing
 ~~~~~~~
 
-A moment is private until shared. Under *Share with*, enter the email addresses people sign in to
-the viewer with, separated by commas (up to 20), or tick *Everyone with access* for everyone who can
-open the viewer. Saving applies the list: it replaces the previous one, so removing an address and
+A moment is private until shared. Under *Share with*, type the email addresses people sign in to
+the viewer with (up to 20); the box suggests everyone who has signed in, and each address becomes a
+chip when you pick it, press Enter or type a comma or space. Backspace in the empty box, or a chip's
+×, removes one. Or tick *Everyone with access* for everyone who can open the viewer. Your own
+address is left out, since you own the moment. Some people use another address than the one they
+sign in with; the viewer's maintainers can record it as an alias, and a moment shared with the alias
+is then kept under the sign-in address and shows on that person's *Shared With Me*, including
+moments shared with the alias before it was recorded. Saving applies the list: it replaces the previous one, so removing an address and
 saving takes the moment away from that person, and unticking *Everyone with access* makes it
 private to the named people again. An entry that is not an email address stops the save with a
 message, and nothing changes.

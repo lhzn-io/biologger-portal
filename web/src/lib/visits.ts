@@ -10,6 +10,7 @@ import { isPublished } from "./mode";
 /** The actions the Worker accepts (worker/visits.ts ACTIONS). */
 export type VisitAction =
   | "play"
+  | "back"
   | "camera"
   | "speed"
   | "track_color"

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { advance, angleAt, parseSpeed, speedLabel, splitPosition, stepSpeed, valueAt } from "./playback";
+import { advance, angleAt, parseSpeed, rewind, speedLabel, splitPosition, stepSpeed, valueAt } from "./playback";
 
 describe("playback speed", () => {
   it("reads typed speeds within the range", () => {
@@ -50,5 +50,30 @@ describe("playback position", () => {
     expect(angleAt(new Float32Array([350, 10]), 0.5)).toBeCloseTo(360, 9); // the short way across north
     expect(angleAt(new Float32Array([10, 350]), 0.25)).toBeCloseTo(5, 9);
     expect(angleAt(new Float32Array([-170, 170]), 0.5)).toBeCloseTo(-180, 9);
+  });
+});
+
+describe("rewind", () => {
+  // 1 Hz for 100 s, then a 1000 s gap, then 1 Hz again.
+  const times = Array.from({ length: 200 }, (_, i) => (i < 100 ? i : 1000 + i));
+  const at = (i: number) => times[i]!;
+
+  it("steps back by track time, keeping the fraction", () => {
+    expect(rewind(50, 30, at, times.length)).toBeCloseTo(20);
+    expect(rewind(50.5, 30, at, times.length)).toBeCloseTo(20.5);
+  });
+
+  it("counts a gap as the time it spans", () => {
+    // Sample 150 is at 1150 s; 30 s earlier is 1120 s, sample 120.
+    expect(rewind(150, 30, at, times.length)).toBeCloseTo(120);
+    // Sample 101 is at 1101 s; 30 s earlier, 1071 s, falls in the gap after sample 99 (99 s).
+    const r = rewind(101, 30, at, times.length);
+    expect(r).toBeGreaterThan(99);
+    expect(r).toBeLessThan(100);
+  });
+
+  it("stops at the start", () => {
+    expect(rewind(10, 30, at, times.length)).toBe(0);
+    expect(rewind(0, 30, at, times.length)).toBe(0);
   });
 });
