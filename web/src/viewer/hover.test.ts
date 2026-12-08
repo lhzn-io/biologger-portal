@@ -91,12 +91,15 @@ describe("hover text", () => {
   it("describes a current line: time and depth, horizontal then vertical current, source", () => {
     const tr = track(120);
     const seed = { i: 60, depth: 42, east: 0.1, north: 0, speed: 0.1 };
-    expect(streamlineLines(tr, seed, "NECOFS/UMASSD, FVCOM GOM7", "necofs_history, retrieved 2026-11-25 14:03 UTC")).toEqual([
+    expect(
+      streamlineLines(tr, seed, "NECOFS/UMASSD, FVCOM GOM7", ["Seaplan_33_Hindcast_v1", "pub. 2026-02-18, as-of 2026-12-07 15:01 UTC"]),
+    ).toEqual([
       "2022-08-13 02:38:00 UTC, 42 m",
       "horizontal 0.10 m/s toward 90 deg",
       "vertical 0.12 cm/s down",
       "NECOFS/UMASSD, FVCOM GOM7",
-      "necofs_history, retrieved 2026-11-25 14:03 UTC",
+      "Seaplan_33_Hindcast_v1",
+      "pub. 2026-02-18, as-of 2026-12-07 15:01 UTC",
     ]);
     expect(streamlineLines(tr, { ...seed, i: 10 }, "x")).toEqual(["2022-08-13 02:37:10 UTC, 42 m", "horizontal 0.10 m/s toward 90 deg", "x"]);
   });

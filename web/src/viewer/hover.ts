@@ -133,15 +133,15 @@ export interface StreamlineSeed {
 /**
  * The tooltip for one current line: the time and depth it starts at on the track; the model's current there,
  * horizontal (speed and direction toward), then vertical when the track carries it; the source (`source`); and the
- * upstream collection, file date and retrieval time (`provenance`, see `CurrentField.provenance`) when the field
- * names them.
+ * upstream collection, then its publication date and retrieval time (`provenance`, see `CurrentField.provenance`),
+ * where the field names them.
  */
-export function streamlineLines(track: Track, l: StreamlineSeed, source: string, provenance: string | null = null): string[] {
+export function streamlineLines(track: Track, l: StreamlineSeed, source: string, provenance: string[] = []): string[] {
   const up = track.current?.up?.[l.i];
   const out = [`${utc(track, l.i)} UTC, ${lengthText(l.depth)}`, `horizontal ${speedText(l.speed)} toward ${fmt(towardDeg(l.east, l.north), 0)} deg`];
   if (up != null && Number.isFinite(up)) out.push(`vertical ${upText(up)}`);
   out.push(source);
-  if (provenance) out.push(provenance);
+  out.push(...provenance);
   return out;
 }
 

@@ -18,7 +18,7 @@ export interface PageLink {
   color?: TrackColor;
   /** Playback speed: seconds of track per second of playback. */
   speed?: number;
-  /** The physics inspector inset: shown in a frame, or off. */
+  /** The physics inspector inset: shown in a frame (heading, the default), or off. */
   phys?: InspectorFrame | "off";
   /** How the 3D view shows the current: lines, arrows, off, or null for the default (lines where the track has a
    * current field, else arrows where it has a current). */
@@ -92,7 +92,7 @@ export function readPageLink(search: string): PageLink {
   const speed = Number(p.get("speed"));
   if (p.has("speed") && speed >= SPEED_RANGE[0] && speed <= SPEED_RANGE[1]) out.speed = speed;
   const phys = p.get("phys");
-  if (phys === "heading" || phys === "north") out.phys = phys;
+  if (phys === "heading" || phys === "north" || phys === "off") out.phys = phys;
   const flow = p.get("flow");
   if (CURRENT_DISPLAYS.includes(flow as CurrentDisplay)) out.flow = flow as CurrentDisplay;
   else if (p.get("arrows") === "0") out.flow = "off"; // links from before the streamlines
@@ -129,7 +129,7 @@ export function writePageLink(params: URLSearchParams, s: Required<PageLink>): v
   else params.delete("color");
   if (s.speed !== DEFAULT_SPEED) params.set("speed", String(s.speed));
   else params.delete("speed");
-  if (s.phys !== "off") params.set("phys", s.phys);
+  if (s.phys !== "heading") params.set("phys", s.phys);
   else params.delete("phys");
   if (s.flow != null) params.set("flow", s.flow);
   else params.delete("flow");

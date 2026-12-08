@@ -415,7 +415,7 @@ export class StreamlineLayer {
   }
 
   /** The field's upstream product and retrieval time, when it names them. */
-  get provenance(): string | null {
+  get provenance(): string[] {
     return this.field.provenance;
   }
 

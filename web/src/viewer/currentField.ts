@@ -154,23 +154,23 @@ export class CurrentField {
   }
 
   /**
-   * Where the field's values came from, "Seaplan_33_Hindcast_v1, file written 2026-02-18, retrieved 2026-12-07
-   * 15:01 UTC": the upstream server's collection (or, for fields exported before it was recorded, forcingkit's
-   * product id), several joined with "+"; the day the server last wrote the files ("files written 2025-08-28 to
-   * 2025-12-10" for a span); and when the records were last downloaded. Each part is left out when the field does not
-   * record it; null when it records none. The written date is the file's, not the model run's or a forecast cycle's.
+   * Where the field's values came from, as up to two short lines: the upstream server's collection
+   * ("Seaplan_33_Hindcast_v1"; for fields exported before it was recorded, forcingkit's product id), several joined
+   * with "+"; then "pub. 2026-02-18, as-of 2026-12-07 15:01 UTC", the day the server last wrote the files
+   * ("pub. 2025-08-28 to 2025-12-10" for a span) and when the records were last downloaded. Each part is left out
+   * when the field does not record it; empty when it records none. The published date is the file's, not the model
+   * run's or a forecast cycle's.
    */
-  get provenance(): string | null {
+  get provenance(): string[] {
     const { product, collection, modified_utc: m, retrieved_utc: r } = this.meta.model;
     const list = (v: string | string[] | undefined) => (v == null ? [] : Array.isArray(v) ? v : [v]);
     const names = list(collection).length ? list(collection) : list(product);
-    const name = names.length ? names.join("+") : null;
     const days = [...new Set(list(m).map((iso) => isoDay(iso)))];
-    const written = days.length === 0 ? null : days.length === 1 ? `file written ${days[0]}` : `files written ${days[0]} to ${days[days.length - 1]}`;
+    const pub = days.length === 0 ? null : days.length === 1 ? `pub. ${days[0]}` : `pub. ${days[0]} to ${days[days.length - 1]}`;
     const last = list(r).at(-1);
-    const retrieved = last ? `retrieved ${isoMinute(last)}` : null;
-    const parts = [name, written, retrieved].filter(Boolean);
-    return parts.length ? parts.join(", ") : null;
+    const asOf = last ? `as-of ${isoMinute(last)}` : null;
+    const dates = [pub, asOf].filter(Boolean).join(", ");
+    return [names.join("+"), dates].filter(Boolean);
   }
 
   /** The first and last model hour (Unix s), or null when there is none. */

@@ -89,8 +89,8 @@ export default function TrackPage() {
   // The pass whose profile is open on the temperature section (its start, Unix seconds), or null.
   const [pass, setPass] = useState<number | null>(initial.pass ?? null);
   const [basis, setBasis] = useState<DepthScale["basis"]>(initial.basis ?? "species");
-  // The physics inspector inset: hidden unless the viewer or a shared link opens it.
-  const [phys, setPhys] = useState<InspectorFrame | null>(initial.phys && initial.phys !== "off" ? initial.phys : null);
+  // The physics inspector inset: shown unless the viewer or a shared link turns it off.
+  const [phys, setPhys] = useState<InspectorFrame | null>(initial.phys === "off" ? null : (initial.phys ?? "heading"));
   const [physScale, setPhysScale] = useState(1);
   const [physGravity, setPhysGravity] = useState(false);
   const [physCamera, setPhysCamera] = useState<InspectorCamera>("side");
@@ -292,7 +292,7 @@ export default function TrackPage() {
   };
   const speedBad = speedText != null && parseSpeed(speedText) == null;
   const stepButton = "rounded border border-line px-1.5 font-mono text-ink hover:border-accent hover:text-accent disabled:cursor-not-allowed disabled:opacity-40";
-  // Play, speed and camera, under the readout and, in studio or full screen, inside the 3D view.
+  // Play, speed and camera: under the 3D view and, in studio or full screen, inside it.
   const playbar = (
     <>
           <Button kind="plain" onClick={() => {
@@ -430,7 +430,6 @@ export default function TrackPage() {
           <Item label="From start fix" value={`${lengthText(r.north_m)} N, ${lengthText(r.east_m)} E`} />
         </dl>
         <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
-          {playbar}
           {momentsAvailable() && (
             <Button kind="plain" onClick={() => setMomentOpen(!momentOpen)}>
               Save moment
@@ -590,6 +589,7 @@ export default function TrackPage() {
             </div>
           )}
         </div>
+        {!studio && !fullscreen && <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">{playbar}</div>}
       </CollectPanel>
 
       <Panel title="Along the track">

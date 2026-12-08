@@ -61,9 +61,17 @@ the position. In this release they are also read up to about 1 km north or south
 
 **Moving the view.** Drag to pan, right-drag (or drag with two fingers) to orbit, and use the wheel to
 zoom; click the view, then W, A, S and D move it. The book button left of "Zoom to animal" over the 3D
-view links here.
+view links here. *Follow*, beside it, keeps the view on the animal as the cursor moves: the view orbits it,
+drag to circle and use the wheel to zoom; the button is outlined while on, and the link keeps it
+(``follow=1``).
 
-**Playback.** Speed is seconds of track per second of playback (1x is real time). Type a speed from
+**Controls.** The Controls button over the 3D view opens its settings in six sections: Physics, View, Track
+color, Current, Overlays and Chart click. A closed section shows its current setting; which sections are open is
+kept in this browser. Short labels carry the settings; resting the pointer on one gives its full description, and
+a book button opens the guide's section on it. The panel stays inside the view and scrolls when it is taller.
+
+**Playback.** Play, Speed and Camera sit under the 3D view, and at its bottom left in studio or full screen.
+Speed is seconds of track per second of playback (1x is real time). Type a speed from
 0.1 to 86400 and press Enter, or step with the buttons or the up and down arrow keys. The camera
 setting applies while the track plays: Chase follows from behind and turns with the animal; Orbit
 stays on the animal at the angle you set (drag, or click the view and use A and D to turn, W and S to
@@ -462,7 +470,7 @@ thermocline depth and strength best; the portal has not adopted that method.
   animal's depth at the cursor and, for a descent, the sensor lag. Esc or a click elsewhere closes
   it. A click between passes only moves the cursor. On WHOI.001_20260728 it shows the upper layer between 13 and 33 m over 8.7 days,
   the surface water warming from about 23 to 25 degrees, and the animal at 10 to 25 m each night.
-- *Thermoclines* in Controls: a translucent gray disk 1 km across, centered under the animal, at each
+- *Thermoclines* (Controls, Overlays): a translucent gray disk 1 km across, centered under the animal, at each
   layer's depth for the cursor time. The disk is local to the animal; it does not claim the layer
   is flat or known beyond where the animal was.
 
@@ -544,7 +552,7 @@ Current direction
 -----------------
 
 On a track with the current correction, the 3D view shows where the water flows, as streamlines or as arrows,
-chosen under Controls ("Current: lines / arrows / off") and kept in the page's link (``flow=lines``,
+chosen under Controls, Current (lines, arrows or off) and kept in the page's link (``flow=lines``,
 ``flow=arrows``, ``flow=off``). Arrow glyphs are one of the flow displays compared in the user study of
 :cite:t:`laidlaw2005comparing`, where displays built on streamlines did better than a regular grid of arrows at
 tracing where the flow carries a particle;
@@ -622,16 +630,17 @@ seafloor, heading and pitch, ODBA, the through-water speed dead reckoning used, 
 model's vertical current where the model gives one (:src:`web/src/viewer/hover.ts`). On a current arrow it shows what the arrow stands for: the mean current over its
 stretch of track, the stretch's length and time span, and how much of it had no model value. On a current line it shows the time and depth where the
 line starts on the track, the model's current there (horizontal speed and direction, then the vertical current where
-the model gives one), the model's source, and the upstream product and the time it was retrieved where the field
-records them; a ring marks that point on the track. Double-click the
-track to move the cursor there. An arrow's readout includes its mean vertical current where the model gives one. The readout hides while dragging the view; turn it off under Controls ("Hover
-readout"), a setting kept in the page's link.
+the model gives one), the model's source, and, where the field records them, the upstream collection, the day its
+server last wrote the files ("pub.") and when they were retrieved ("as-of"); a ring marks that point on the track. Double-click the
+track to move the cursor there. An arrow's readout includes its mean vertical current where the model gives one. The readout hides while dragging the view; turn it off under Controls, Overlays
+("Track tooltip"), a setting kept in the page's link.
 
 Physics inspector
 -----------------
 
-The Physics button opens an inset with the animal at the cursor time and the velocities and
-accelerations its track gives (:src:`web/src/viewer/InspectorChrome.tsx`). Tracks come from different
+An inset over the 3D view, shown by default, draws the animal at the cursor time and the velocities and
+accelerations its track gives. The Physics button, or Controls, Physics, turns it off; a link keeps the choice
+(``phys=off``) (:src:`web/src/viewer/InspectorChrome.tsx`). Tracks come from different
 methods, so some of the values depend on the method: the swim speed through the water is measured,
 modeled or set, depending on the track model.
 
@@ -652,7 +661,7 @@ Saving a moment
 
 1. On a track page, move the cursor to the point (with the charts, the studio timeline or
    playback) and set up the 3D view as you want it remembered.
-2. Press *Save moment* in the row under the readout, beside *Play*. A form opens below the row;
+2. Press *Save moment* in the row under the readout. A form opens below the row;
    press the button again, or *Cancel*, to close it without saving.
 3. The *Title* starts as the deployment, the UTC time and the depth. Change it to say what the
    moment shows (up to 120 characters).

@@ -19,7 +19,7 @@ describe("page link", () => {
 
   it("leaves defaults out and ignores bad values", () => {
     const p = new URLSearchParams("depth=track&follow=1&play=free&pick=center&color=depth&speed=1&phys=heading");
-    writePageLink(p, { time: 0, exaggeration: 5, basis: "species", follow: false, play: "chase", pick: "lock", color: "odba", speed: 60, phys: "off", flow: null, anim: true, reach: 0, hover: null, tilt: null, thermo: false, tmid: null, win: null, pass: null });
+    writePageLink(p, { time: 0, exaggeration: 5, basis: "species", follow: false, play: "chase", pick: "lock", color: "odba", speed: 60, phys: "heading", flow: null, anim: true, reach: 0, hover: null, tilt: null, thermo: false, tmid: null, win: null, pass: null });
     expect(p.has("depth") || p.has("follow") || p.has("play") || p.has("pick") || p.has("color") || p.has("speed") || p.has("phys") || p.has("flow") || p.has("anim") || p.has("reach") || p.has("arrows") || p.has("hover") || p.has("tilt") || p.has("thermo") || p.has("tmid") || p.has("w") || p.has("pass")).toBe(false);
     expect(readPageLink("t=nonsense&ve=999&depth=other&play=spin&speed=0&phys=sideways")).toEqual({});
     expect(readPageLink("speed=fast").speed).toBeUndefined();
@@ -43,5 +43,12 @@ describe("page link", () => {
     expect(readPageLink("tmid=12.5").tmid).toBe(12.5);
     expect(readPageLink("w=2026-08-03T06:00:00Z,2026-08-03T00:00:00Z").win).toBeUndefined();
     expect(readPageLink("w=nonsense").win).toBeUndefined();
+  });
+
+  it("keeps the physics inspector on unless the link turns it off", () => {
+    expect(readPageLink("phys=off")).toEqual({ phys: "off" });
+    const p = new URLSearchParams();
+    writePageLink(p, { time: 0, exaggeration: 5, basis: "species", follow: false, play: "chase", pick: "lock", color: "odba", speed: 60, phys: "off", flow: null, anim: true, reach: 0, hover: null, tilt: null, thermo: false, tmid: null, win: null, pass: null });
+    expect(p.get("phys")).toBe("off");
   });
 });
