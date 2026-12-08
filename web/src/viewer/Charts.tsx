@@ -16,7 +16,7 @@ import { postureByDepth, quantile, UPRIGHT_DEG, wrap180, type SideStats } from "
 import { analyzeRoll, PITCH_LIMIT_DEG, STEP_AMBIGUOUS_DEG } from "./roll";
 import { LIGHT_SHADE, lightSpans, moonlitShade, moonlitSpans } from "./strip";
 import { temperatureColor, temperatureScale } from "./temperature";
-import { BIN_M, BRIDGE_S, DIP_M, THERMO_COLORS, layerDepths, thermoclines, type Transit } from "./thermocline";
+import { BIN_M, BRIDGE_S, DIP_M, THERMO_COLORS, layerDepths, layerSources, layerVerdict, strengthOf, thermoclines, type Transit } from "./thermocline";
 import { indexAt, strideIndices, timeOf, type Track } from "./track";
 import {
   fromLength,
@@ -423,6 +423,29 @@ function currentSeries(track: Track, idx: number[], xs: number[], u: Units): Cha
 const DEPTH_TICKS = [0, 25, 100, 250, 500, 1000, 2000, 3000, 4000, 5000];
 const DEPTH_TICKS_FT = [0, 100, 250, 500, 1000, 2500, 5000, 10000, 15000];
 
+/** A pass's word on layer k: "strong, 0.75 °C/m", or "none; steepest 0.05 °C/m at 101 m". */
+function verdictText(tr: Transit, k: 0 | 1, u?: Units): string {
+  const v = layerVerdict(tr, k);
+  if (!v) return "";
+  if (v.layer) return `${v.strength}, ${gradientText(v.layer.grad, 2, u)}`;
+  return v.steepest ? `none; steepest ${gradientText(v.steepest.grad, 2, u)} at ${lengthText(v.steepest.z, 0, u)}` : "none";
+}
+
+/** A pass's layers in words: "upper thermocline 21 m (strong), no lower thermocline (steepest 0.05 °C/m at 101 m)". A
+ * partial pass speaks for its upper layer only. */
+function passLayersText(tr: Transit): string {
+  return ([0, 1] as const)
+    .filter((k) => !(tr.partial && k))
+    .flatMap((k) => {
+      const v = layerVerdict(tr, k);
+      const name = k ? "lower" : "upper";
+      if (!v) return [];
+      if (v.layer) return [`${name} thermocline ${lengthText(v.layer.peak)} (${v.strength})`];
+      return [`no ${name} thermocline` + (v.steepest ? ` (steepest ${gradientText(v.steepest.grad)} at ${lengthText(v.steepest.z)})` : "")];
+    })
+    .join(", ");
+}
+
 /** The series the charts draw, from the same arrays the map and 3D view use (and the Collect prompt reads). */
 function chartSeries(track: Track, dem: Dem | null, win: [number, number] | null, u: Units): ChartSeries[] {
   // The drawn points spread over the window, so a narrower window draws finer (every sample under CHART_POINTS).
@@ -457,6 +480,18 @@ function chartSeries(track: Track, dem: Dem | null, win: [number, number] | null
     at: (speedIsSI(u) ? DEPTH_TICKS : DEPTH_TICKS_FT).filter((z) => z <= deepest).map((z) => -Math.sqrt(z)),
     label: (y: number) => `${Math.round(-unroot(y))} ${lu}`,
   };
+  // Each layer's strength, or "none" from a pass that found no such layer, in the tooltip box: the rows hold the index
+  // of the pass that speaks for the time (see layerSources). Lower first: the box lists them in reverse.
+  const passes = thermoclines(track).filter((tr) => !tr.partial);
+  for (const k of [1, 0] as const)
+    if (passes.length)
+      depthLines.push({
+        ys: pick(layerSources(track, k)).map((j) => (Number.isFinite(j) && layerVerdict(passes[j]!, k) ? j : NaN)),
+        color: THERMO_COLORS[k],
+        label: k ? "Lower layer" : "Upper layer",
+        hidden: true,
+        fmt: (j) => verdictText(passes[j]!, k, u),
+      });
   // Dynamic body acceleration, each on its own chart: ODBA (sum of the absolute axes) is never below VeDBA (vector
   // length) for the same motion, up to root 3 times it, so on one axis ODBA covered VeDBA.
   const unit = track.units.vedba || "m/s^2";
@@ -741,10 +776,7 @@ function PassProfile({ tr, track, cursor, onClose }: { tr: Transit; track: Track
     >
       <div className="mb-1 flex items-start gap-2">
         <span className="flex-1">
-          {kind} at {when} UTC
-          {tr.layers.length
-            ? `: ${tr.layers.map((l, k) => `${k ? "lower" : "upper"} thermocline ${lengthText(l.peak)}`).join(", ")}`
-            : ": no thermocline"}
+          {kind} at {when} UTC: {passLayersText(tr)}
         </span>
         <button type="button" onClick={onClose} aria-label="Close the profile" className="px-1 text-muted hover:text-white">
           ×
@@ -753,7 +785,7 @@ function PassProfile({ tr, track, cursor, onClose }: { tr: Transit; track: Track
       <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={`Temperature against depth, ${kind.toLowerCase()} at ${when} UTC`}>
         {tr.layers.map((l, k) => (
           <g key={k}>
-            <title>{`${k ? "Lower" : "Upper"} thermocline: ${toLength(l.top).toFixed(0)} to ${lengthText(l.bottom)}, steepest at ${lengthText(l.peak)}, ${gradientText(l.grad)}`}</title>
+            <title>{`${k ? "Lower" : "Upper"} thermocline: ${toLength(l.top).toFixed(0)} to ${lengthText(l.bottom)}, steepest at ${lengthText(l.peak)}, ${gradientText(l.grad)} (${strengthOf(l.grad)})`}</title>
             <rect x={L} width={W - L - 8} y={y(toLength(l.top))} height={Math.max(1, y(toLength(l.bottom)) - y(toLength(l.top)))} fill={THERMO_COLORS[k]} fillOpacity={0.12} />
             <line x1={L} x2={W - 8} y1={y(toLength(l.peak))} y2={y(toLength(l.peak))} stroke={THERMO_COLORS[k]} strokeDasharray={k ? "1 3" : "5 3"} />
           </g>
@@ -974,7 +1006,7 @@ function TemperatureSection({
           <g key={tr.i0} opacity={tr.partial ? 0.6 : 1} clipPath={`url(#${clip})`}>
             <title>
               {`${tr.partial ? "Partial pass" : tr.dir === "down" ? "Descent" : "Ascent"} at ${utcHm(tr.tStart)} UTC` +
-                (tr.layers.length ? `: ${tr.layers.map((l, k) => `${k ? "lower" : "upper"} thermocline ${lengthText(l.peak)}`).join(", ")}` : "")}
+                `: ${passLayersText(tr)}`}
             </title>
             {cells.map((c, k) => (
               <rect key={k} x={x0} width={Math.max(1, x1 - x0)} y={c.y0} height={Math.max(0.5, c.y1 - c.y0)} fill={c.fill} />

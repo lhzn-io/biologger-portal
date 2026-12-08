@@ -51,6 +51,11 @@ export const BRIDGE_S = 12 * 3600;
 export const LAG_PAIR_S = 3 * 3600;
 /** A transit's layer stands alone this long (s) on either side of it. */
 export const HOLD_S = 6 * 3600;
+/** A layer's strength is its steepest fall: weak below this (degC/m, under twice PEAK_GRAD)... */
+export const WEAK_BELOW = 0.2;
+/** ...and strong from this. A judgment on the passes so far: WHOI.001_20260728's upper layers reach 0.30 to 1.40 and
+ * its one lower layer 0.10. */
+export const STRONG_FROM = 0.5;
 
 export interface ThermoLayer {
   /** Depths (m) of the layer's top, bottom, and steepest point. */
@@ -213,6 +218,35 @@ export function profileShift(a: Transit, b: Transit): number | null {
   return best;
 }
 
+export type Strength = "weak" | "moderate" | "strong";
+
+/** A layer's strength class from its steepest fall (degC/m). */
+export const strengthOf = (grad: number): Strength => (grad < WEAK_BELOW ? "weak" : grad < STRONG_FROM ? "moderate" : "strong");
+
+/** The steepest fall (degC/m) and its depth (m) over the bins the pass sampled, at or below `z0`; null if none. */
+export function steepestFall(tr: Transit, z0 = 0): { grad: number; z: number } | null {
+  const g = fallRate(tr.depth, tr.temp);
+  let best: { grad: number; z: number } | null = null;
+  for (let j = 0; j < g.length; j++) if (tr.sampled[j] && tr.depth[j]! >= z0 && (!best || g[j]! > best.grad)) best = { grad: g[j]!, z: tr.depth[j]! };
+  return best;
+}
+
+/**
+ * What a pass says about layer `k` (0 upper, 1 lower): the layer and its strength, or, when the pass found no such
+ * layer, the steepest fall it did measure where the layer would be (anywhere for the upper; for the lower, MERGE_M or
+ * more below the upper layer, since a steep run any nearer would have joined it).
+ * Null for a lower layer on a pass with no upper one: nothing to look below.
+ */
+export function layerVerdict(
+  tr: Transit,
+  k: 0 | 1,
+): { layer: ThermoLayer; strength: Strength } | { layer: null; steepest: { grad: number; z: number } | null } | null {
+  const layer = tr.layers[k];
+  if (layer) return { layer, strength: strengthOf(layer.grad) };
+  if (k === 1 && !tr.layers[0]) return null;
+  return { layer: null, steepest: steepestFall(tr, k ? tr.layers[0]!.bottom + MERGE_M : 0) };
+}
+
 const cache = new WeakMap<Track, Transit[]>();
 
 /** Every transit's profile and layers, in time order; empty without a temperature column. Memoized per track. */
@@ -288,6 +322,38 @@ export function layerDepths(track: Track, k: 0 | 1): Float32Array {
     return out;
   });
   series.set(track, all);
+  return all[k]!;
+}
+
+const sources = new WeakMap<Track, Float32Array[]>();
+
+/**
+ * For layer `k` at every sample, the index (into the full passes, in time order) of the pass that speaks for it: where
+ * layerDepths draws the layer, the nearest pass that found it; elsewhere the nearest full pass within HOLD_S, which
+ * found none. NaN with no pass that near. Memoized.
+ */
+export function layerSources(track: Track, k: 0 | 1): Float32Array {
+  const hit = sources.get(track);
+  if (hit) return hit[k]!;
+  const passes = thermoclines(track).filter((tr) => !tr.partial);
+  const all = [0, 1].map((layer) => {
+    const out = new Float32Array(track.count).fill(NaN);
+    const depth = layerDepths(track, layer as 0 | 1);
+    const nearest = (t: number, ok: (tr: Transit) => boolean) => {
+      let best = -1;
+      passes.forEach((tr, j) => {
+        if (ok(tr) && (best < 0 || Math.abs(tr.t - t) < Math.abs(passes[best]!.t - t))) best = j;
+      });
+      return best;
+    };
+    for (let i = 0; i < track.count; i++) {
+      const t = timeOf(track, i);
+      const j = Number.isFinite(depth[i]!) ? nearest(t, (tr) => !!tr.layers[layer]) : nearest(t, () => true);
+      if (j >= 0 && (Number.isFinite(depth[i]!) || Math.abs(passes[j]!.t - t) <= HOLD_S)) out[i] = j;
+    }
+    return out;
+  });
+  sources.set(track, all);
   return all[k]!;
 }
 

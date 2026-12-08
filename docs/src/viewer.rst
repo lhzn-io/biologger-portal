@@ -444,7 +444,14 @@ thermocline depth and strength best; the portal has not adopted that method.
    The 30 m is a judgment between two cases in the data: inside WHOI.001_20250827's broad lower
    layer the fall rate dips for 24 m, which would split it, while WHOI.006_20250828's two layers are
    38 m apart.
-4. *Between passes.* A layer's steepest depth is joined in time between consecutive full passes that
+4. *Strength.* A layer's steepest fall names it *weak* below 0.2 degrees C per meter (under twice
+   the 0.1 a layer must reach), *moderate* to 0.5 and *strong* from 0.5. The bounds are a judgment on
+   the passes so far: WHOI.001_20260728's upper layers reach 0.30 to 1.40 and its one lower layer 0.10.
+   A pass that finds no layer still measured the water: it reports the steepest fall it saw, over the
+   whole profile for the upper layer and from 30 m below the upper layer for the lower one (a steep
+   run any nearer would have joined the upper layer), so an absent line is a measurement and not a
+   gap in the data.
+5. *Between passes.* A layer's steepest depth is joined in time between consecutive full passes that
    both show it when they are at most 12 hours apart, and held for 6 hours around a pass otherwise;
    elsewhere there is no line. A dusk ascent and the next dawn descent are joined; a dawn descent and
    the dusk ascent about 15 hours later are not, since the animal spends that time deep and far away
@@ -455,7 +462,10 @@ thermocline depth and strength best; the portal has not adopted that method.
 - The *upper thermocline* and *lower thermocline* series on the studio timeline: dashed lines on
   the depth scale, cyan for the upper layer and fuchsia for the lower. The same two colors mark the
   layers on every chart below.
-- Dashed lines on the *Depth* chart, and the readout's *Thermoclines (from the tag)*. The depth chart
+- Dashed lines on the *Depth* chart, and the readout's *Thermoclines (from the tag)*. The chart's
+  tooltip adds *Upper layer* and *Lower layer* rows from the pass that speaks for the time: the
+  layer's strength and steepest fall ("weak, 0.10 °C/m"), or "none" with the steepest fall that
+  pass measured, within 6 hours of a pass that found no layer. The depth chart
   has a square-root depth axis (rules at 0, 25, 100, 250, 500 m and on down to the seafloor), so the
   upper 100 m takes about a fifth of the height over a 3,000 m seafloor and the layer's pass-to-pass
   changes show; on a linear axis they were under a pixel.

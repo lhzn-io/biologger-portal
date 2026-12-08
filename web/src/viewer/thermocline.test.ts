@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findTransits, isothermDepth, layerDepths, profileOf, thermoclines, transitNear } from "./thermocline";
+import { findTransits, isothermDepth, layerDepths, layerSources, layerVerdict, profileOf, strengthOf, thermoclines, transitNear } from "./thermocline";
 import type { Track } from "./track";
 
 /** Water: a mixed layer over a tanh step at `z1` (drop d1 over width w1) and optionally a second at `z2`. */
@@ -112,6 +112,39 @@ describe("thermocline", () => {
     const { n, at } = dive(500);
     expect(thermoclines(track(n, at, water([[60, 6, 8]])))[0]!.layers).toHaveLength(1);
     expect(thermoclines(track(n, at, water([])))[0]!.layers).toHaveLength(0);
+  });
+
+  it("classes strength by the steepest fall", () => {
+    expect(strengthOf(0.1)).toBe("weak");
+    expect(strengthOf(0.2)).toBe("moderate");
+    expect(strengthOf(0.5)).toBe("strong");
+  });
+
+  it("names a missing lower layer with the steepest fall below the upper one", () => {
+    const { n, at } = dive(500);
+    const tr = track(n, at, water([[40, 6, 3]]));
+    const [d] = thermoclines(tr);
+    const up = layerVerdict(d!, 0);
+    expect(up && up.layer && up.strength).toBe("strong");
+    const low = layerVerdict(d!, 1);
+    expect(low && !low.layer && low.steepest!.z).toBeGreaterThanOrEqual(d!.layers[0]!.bottom + 30);
+    expect(low && !low.layer && low.steepest!.grad).toBeLessThan(0.05);
+    // Mixed water: the upper layer is "none" and there is nothing below it to judge.
+    const [m] = thermoclines(track(n, at, water([])));
+    expect(layerVerdict(m!, 0)).toMatchObject({ layer: null });
+    expect(layerVerdict(m!, 1)).toBeNull();
+  });
+
+  it("points each sample at the pass that speaks for it, within the hold", () => {
+    const { n, at } = dive(500);
+    const tr = track(n, at, water([[40, 6, 6]]));
+    const src = layerSources(tr, 0);
+    const passes = thermoclines(tr).filter((x) => !x.partial);
+    expect(passes).toHaveLength(2);
+    expect(src[0]).toBe(0);
+    expect(src[n - 1]).toBe(1);
+    // The lower layer: no pass found one, so each sample names its nearest pass (which found none).
+    expect(layerSources(tr, 1)[n - 1]).toBe(1);
   });
 
   it("ignores a step smaller than the minimum drop", () => {
