@@ -1,4 +1,5 @@
 /** The applied ocean current as the 3D view's track color and in the readout: scale, color ramp, direction. */
+import { toVertical, verticalDigits, verticalText } from "../lib/units";
 import { CURRENTS_FLOOR, CURRENTS_RAMP, CURRENTS_RAMP_DARK, CURRENTS_TOP } from "@lhzn-io/timecharts/currents-ramp";
 import { LINE_POINTS, segmentMeans } from "./activity";
 import { modelFromParams, strideIndices, type OceanModel, type Track } from "./track";
@@ -134,11 +135,11 @@ const RAMPS = {
  * speed, interpolated in log(speed), from CURRENTS_FLOOR to CURRENTS_TOP m/s. `light` is the light-basemap table
  * (pale aqua to deep teal as speed rises), `dark` its dark-basemap twin on the same speeds (lightness rising).
  */
-/** A vertical current as read: cm/s and its sense, "0.12 cm/s up"; "--" when there is no value. */
+/** A vertical current as read, in the chosen units, and its sense: "0.12 cm/s up"; "--" when there is no value. */
 export function upText(upMS: number): string {
   if (!Number.isFinite(upMS)) return "--";
-  const cm = Math.abs(upMS) * 100;
-  return `${cm.toFixed(2)} cm/s ${cm < 0.005 ? "" : upMS > 0 ? "up" : "down"}`.trimEnd();
+  const zero = Math.abs(toVertical(upMS)) < 0.5 * 10 ** -verticalDigits();
+  return `${verticalText(upMS)}${zero ? "" : upMS > 0 ? " up" : " down"}`;
 }
 
 export function currentRampColor(v: number, table: "light" | "dark"): Rgb {

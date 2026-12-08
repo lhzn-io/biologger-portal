@@ -1,3 +1,4 @@
+import { lengthText, speedText, tempText, useUnits } from "../lib/units";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { valueAt } from "./playback";
 import type { Dem } from "./dem";
@@ -28,6 +29,10 @@ function readChosen(): string[] {
 
 function fmt(v: number, s: StripSeries): string {
   if (!Number.isFinite(v)) return "--";
+  // Depths, speeds and temperatures in the chosen units; the rest as the data give them.
+  if (s.unit === "m") return lengthText(v, s.digits);
+  if (s.unit === "m/s") return speedText(v, s.digits);
+  if (s.unit === "°C") return tempText(v, s.digits);
   return `${v.toFixed(s.digits)}${s.unit === "°" ? "°" : ` ${s.unit}`}`;
 }
 
@@ -54,6 +59,7 @@ export default function StudioStrip({
   /** CSS px kept clear on the right, for the physics inspector. */
   right: number;
 }) {
+  useUnits();
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const [chosen, setChosen] = useState<string[]>(readChosen);

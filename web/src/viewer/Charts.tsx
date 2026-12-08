@@ -18,6 +18,21 @@ import { LIGHT_SHADE, lightSpans, moonlitShade, moonlitSpans } from "./strip";
 import { temperatureColor, temperatureScale } from "./temperature";
 import { BIN_M, BRIDGE_S, DIP_M, THERMO_COLORS, layerDepths, thermoclines, type Transit } from "./thermocline";
 import { indexAt, strideIndices, timeOf, type Track } from "./track";
+import {
+  fromLength,
+  gradientText,
+  lengthText,
+  speedIsSI,
+  speedText,
+  toLength,
+  toSpeed,
+  toTemp,
+  toVertical,
+  unitLabels,
+  useUnits,
+  verticalDigits,
+  type Units,
+} from "../lib/units";
 
 const CHART_POINTS = 1500;
 const ZONE = "UTC";
@@ -336,7 +351,7 @@ function pageIsLight(): boolean {
   return document.documentElement.dataset.theme !== "dark" && matchMedia("(prefers-color-scheme: light)").matches;
 }
 
-function currentSeries(track: Track, idx: number[], xs: number[]): ChartSeries | null {
+function currentSeries(track: Track, idx: number[], xs: number[], u: Units): ChartSeries | null {
   const c = track.current;
   if (!c) return null;
   const n = track.count;
@@ -360,7 +375,9 @@ function currentSeries(track: Track, idx: number[], xs: number[]): ChartSeries |
   const speeds = Array.from(c.speed).filter(Number.isFinite).sort((a, b) => a - b);
   const missingShare = c.missing.reduce((s, v) => s + (v ? 1 : 0), 0) / Math.max(1, n);
   const model = donorName(c.model);
-  const ms = (v: number) => `${v.toFixed(2)} m/s`;
+  // Values drawn in the chosen speed unit (`ms` reads a drawn value; `si` an m/s one).
+  const ms = (v: number) => `${v.toFixed(2)} ${unitLabels(u).speed}`;
+  const si = (v: number) => speedText(v, 2, u);
   // Where the water flows, hour by hour, in the standard currents colors (the chart thins them to fit its width):
   // the table whose weak end contrasts with the page, the dark twin on a light page and the light table on a dark one.
   const table = pageIsLight() ? "dark" : "light";
@@ -369,24 +386,24 @@ function currentSeries(track: Track, idx: number[], xs: number[]): ChartSeries |
     x: timeOf(track, a.i),
     deg: a.toward,
     color: hex(currentRampColor(a.speed, table)),
-    title: `${ms(a.speed)} toward ${a.toward.toFixed(0)} deg (hourly mean)`,
+    title: `${si(a.speed)} toward ${a.toward.toFixed(0)} deg (hourly mean)`,
   }));
   return {
     id: "current",
-    title: "Ocean current at the animal (m/s)",
-    unit: "m/s",
+    title: `Ocean current at the animal (${unitLabels(u).speed})`,
+    unit: unitLabels(u).speed,
     xs,
     lines: [
-      { ys: at(c.speed), color: CURRENT_SPEED, label: "Speed", fmt: ms },
-      { ys: at(c.east), color: CURRENT_EAST, label: "Eastward", width: 1, fmt: ms },
-      { ys: at(c.north), color: CURRENT_NORTH, label: "Northward", width: 1, fmt: ms },
+      { ys: at(c.speed).map((v) => toSpeed(v, u)), color: CURRENT_SPEED, label: "Speed", fmt: ms },
+      { ys: at(c.east).map((v) => toSpeed(v, u)), color: CURRENT_EAST, label: "Eastward", width: 1, fmt: ms },
+      { ys: at(c.north).map((v) => toSpeed(v, u)), color: CURRENT_NORTH, label: "Northward", width: 1, fmt: ms },
     ],
     spans,
     glyphs,
     zero: true,
-    minPad: 0.02,
+    minPad: toSpeed(0.02, u),
     summary: speeds.length
-      ? `${model}: median ${ms(quantile(speeds, 0.5))}, 95th percentile ${ms(quantile(speeds, 0.95))}`
+      ? `${model}: median ${si(quantile(speeds, 0.5))}, 95th percentile ${si(quantile(speeds, 0.95))}`
       : `${model}: no values`,
     caption:
       `The ${modelPhrase(c.model)} current the track was corrected with, at the animal's depth; a model, not a measurement. ` +
@@ -402,29 +419,32 @@ function currentSeries(track: Track, idx: number[], xs: number[]): ChartSeries |
   };
 }
 
-/** Depth rules on the depth chart's square-root axis, up to the deepest line. */
+/** Depth rules on the depth chart's square-root axis, up to the deepest line: in meters, and in feet. */
 const DEPTH_TICKS = [0, 25, 100, 250, 500, 1000, 2000, 3000, 4000, 5000];
+const DEPTH_TICKS_FT = [0, 100, 250, 500, 1000, 2500, 5000, 10000, 15000];
 
 /** The series the charts draw, from the same arrays the map and 3D view use (and the Collect prompt reads). */
-function chartSeries(track: Track, dem: Dem | null, win: [number, number] | null): ChartSeries[] {
+function chartSeries(track: Track, dem: Dem | null, win: [number, number] | null, u: Units): ChartSeries[] {
   // The drawn points spread over the window, so a narrower window draws finer (every sample under CHART_POINTS).
   const i0 = win ? indexAt(track, win[0]) : 0;
   const i1 = win ? indexAt(track, win[1]) : track.count - 1;
   const idx = strideIndices(i1 - i0 + 1, CHART_POINTS).map((i) => i + i0);
   const xs = idx.map((i) => timeOf(track, i));
   const pick = (a: Float32Array) => idx.map((i) => a[i]!);
-  const seafloor = dem ? idx.map((i) => elevationAt(dem, track.lat[i]!, track.lon[i]!)) : null;
+  const len = (m: number) => toLength(m, u);
+  const lu = unitLabels(u).length;
+  const seafloor = dem ? idx.map((i) => len(elevationAt(dem, track.lat[i]!, track.lon[i]!))) : null;
   // Depth on a square-root axis, so the upper 100 m (the thermoclines) has room above a seafloor kilometers down:
   // each line draws the signed square root of its height (negative below the surface).
   const root = (v: number) => Math.sign(v) * Math.sqrt(Math.abs(v));
   const unroot = (y: number) => Math.sign(y) * y * y;
-  const depthFmt = (y: number) => `${(-unroot(y)).toFixed(0)} m`;
-  const depthLines: Line[] = [{ ys: pick(track.depth).map((d) => root(-d)), color: "#fbbf24", label: "Animal", fmt: depthFmt }];
+  const depthFmt = (y: number) => `${(-unroot(y)).toFixed(0)} ${lu}`;
+  const depthLines: Line[] = [{ ys: pick(track.depth).map((d) => root(-len(d))), color: "#fbbf24", label: "Animal", fmt: depthFmt }];
   if (seafloor) depthLines.push({ ys: seafloor.map(root), color: "#94a3b8", label: "Seafloor (DEM)", dash: "3 2", fmt: depthFmt });
   for (const k of [0, 1] as const)
     if (thermoclines(track).some((tr) => tr.layers[k]))
       depthLines.push({
-        ys: pick(layerDepths(track, k)).map((d) => root(-d)),
+        ys: pick(layerDepths(track, k)).map((d) => root(-len(d))),
         color: THERMO_COLORS[k],
         width: 1.5,
         label: k ? "Lower thermocline" : "Upper thermocline",
@@ -434,8 +454,8 @@ function chartSeries(track: Track, dem: Dem | null, win: [number, number] | null
   let deepest = 0;
   for (const l of depthLines) for (const y of l.ys) if (Number.isFinite(y) && -unroot(y) > deepest) deepest = -unroot(y);
   const depthTicks = {
-    at: DEPTH_TICKS.filter((z) => z <= deepest).map((z) => -Math.sqrt(z)),
-    label: (y: number) => `${Math.round(-unroot(y))} m`,
+    at: (speedIsSI(u) ? DEPTH_TICKS : DEPTH_TICKS_FT).filter((z) => z <= deepest).map((z) => -Math.sqrt(z)),
+    label: (y: number) => `${Math.round(-unroot(y))} ${lu}`,
   };
   // Dynamic body acceleration, each on its own chart: ODBA (sum of the absolute axes) is never below VeDBA (vector
   // length) for the same motion, up to root 3 times it, so on one axis ODBA covered VeDBA.
@@ -443,8 +463,8 @@ function chartSeries(track: Track, dem: Dem | null, win: [number, number] | null
   const odba: ChartSeries[] = track.odba
     ? [{ id: "odba", title: `ODBA (${track.units.odba || unit})`, unit: "", xs, lines: [{ ys: pick(track.odba), color: "#a78bfa", label: "ODBA" }] }]
     : [];
-  const current = currentSeries(track, idx, xs);
-  const vertical = verticalCurrentSeries(track, idx, xs);
+  const current = currentSeries(track, idx, xs, u);
+  const vertical = verticalCurrentSeries(track, idx, xs, u);
   // Nautical twilight and night behind every chart, as on the studio timeline but fainter (the charts are read for
   // their lines); a chart's own spans draw over them.
   const light: Span[] = lightSpans(track).map((l) => ({
@@ -455,15 +475,15 @@ function chartSeries(track: Track, dem: Dem | null, win: [number, number] | null
   }));
   for (const m of moonlitSpans(track)) light.push({ x0: m.t0, x1: m.t1, ...moonlitShade(m.lit, true) });
   const all: ChartSeries[] = [
-    { id: "depth", title: "Depth (m, below the surface; square-root axis)", unit: "m", xs, lines: depthLines, yTicks: depthTicks, unroot },
+    { id: "depth", title: `Depth (${lu}, below the surface; square-root axis)`, unit: lu, xs, lines: depthLines, yTicks: depthTicks, unroot },
     ...(track.temperature
       ? [
           {
             id: "temperature",
-            title: "Water temperature (°C)",
-            unit: "°C",
+            title: `Water temperature (${unitLabels(u).temp})`,
+            unit: unitLabels(u).temp,
             xs,
-            lines: [{ ys: pick(track.temperature), color: "#f87171", label: "Temperature", fmt: (v: number) => `${v.toFixed(1)} °C` }],
+            lines: [{ ys: pick(track.temperature).map((c) => toTemp(c, u)), color: "#f87171", label: "Temperature", fmt: (v: number) => `${v.toFixed(1)} ${unitLabels(u).temp}` }],
             caption:
               "From the tag's external sensor, at the animal's depth; logged once a second or less often and interpolated between readings.",
           },
@@ -488,28 +508,29 @@ function chartSeries(track: Track, dem: Dem | null, win: [number, number] | null
  * The model's vertical current at the animal, in cm/s on its own chart: on the current chart's m/s scale it would sit
  * on the zero line. Shown, not applied to the track (the depth is measured). Gaps where the model had no value.
  */
-function verticalCurrentSeries(track: Track, idx: number[], xs: number[]): ChartSeries | null {
+function verticalCurrentSeries(track: Track, idx: number[], xs: number[], u: Units): ChartSeries | null {
   const up = track.current?.up;
   if (!up || !up.some(Number.isFinite)) return null;
   const m = track.current!.model;
   const model = donorName(m);
   const computed = m.wSource === "continuity";
-  const cms = (v: number) => `${v.toFixed(2)} cm/s`;
-  const mags = Array.from(up, (v) => Math.abs(v) * 100).filter(Number.isFinite).sort((a, b) => a - b);
+  const vu = unitLabels(u).vertical;
+  const cms = (v: number) => `${v.toFixed(verticalDigits(u))} ${vu}`;
+  const mags = Array.from(up, (v) => Math.abs(toVertical(v, u))).filter(Number.isFinite).sort((a, b) => a - b);
   return {
     id: "current_up",
-    title: "Vertical ocean current at the animal (cm/s, up positive)",
-    unit: "cm/s",
+    title: `Vertical ocean current at the animal (${vu}, up positive)`,
+    unit: vu,
     xs,
-    lines: [{ ys: idx.map((i) => up[i]! * 100), color: CURRENT_UP, label: "Upward", fmt: cms }],
+    lines: [{ ys: idx.map((i) => toVertical(up[i]!, u)), color: CURRENT_UP, label: "Upward", fmt: cms }],
     zero: true,
-    minPad: 0.05,
+    minPad: toVertical(0.0005, u),
     summary: `${model}: median size ${cms(quantile(mags, 0.5))}, 95th percentile ${cms(quantile(mags, 0.95))}`,
     caption:
       (computed
         ? `Computed from the ${modelPhrase(m)}'s horizontal current by continuity (the model gives no vertical velocity), at the animal's depth, up positive. `
         : `The ${modelPhrase(m)}'s vertical velocity at the animal's depth, up positive; a model, not a measurement. `) +
-      `Not applied to the track: the depth is measured. For scale, 1 cm/s is 36 m an hour.`,
+      `Not applied to the track: the depth is measured. For scale, 1 cm/s is ${speedIsSI(u) ? "36 m" : "118 ft"} an hour.`,
     doc: "currents.html#the-current-on-a-track-page",
     notes: [
       ["ocean_model", model],
@@ -534,6 +555,9 @@ const NIGHT = "#818cf8";
  * left out. This is the view that tests whether the animal rolls more at depth, and to which side.
  */
 function PostureByDepth({ track, collectId, linkTo }: { track: Track; collectId: string; linkTo?: (anchor: string) => string }) {
+  useUnits();
+  // A depth band's label in the chosen unit; the bands stay those of the data (meters).
+  const band = (b: { top: number; bottom: number }) => (speedIsSI() ? `${b.top}-${b.bottom} m` : `${toLength(b.top).toFixed(0)}-${lengthText(b.bottom)}`);
   const bins = useMemo(() => postureByDepth(track).filter((b) => b.minutes >= 1), [track]);
   const fig = useRef<HTMLElement>(null);
   const [info, setInfo] = useState(false);
@@ -545,7 +569,7 @@ function PostureByDepth({ track, collectId, linkTo }: { track: Track; collectId:
       ...bins.map((b) => {
         const s = (x: SideStats, name: string) =>
           `${name} ${(100 * x.share).toFixed(0)} % of the time, median ${Number.isFinite(x.median) ? x.median.toFixed(0) : "-"} deg`;
-        return [`${b.top}-${b.bottom} m ${b.period}`, `${s(b.left, "left side down")}; ${s(b.right, "right side down")}; ${b.minutes.toFixed(0)} min`] as [
+        return [`${band(b)} ${b.period}`, `${s(b.left, "left side down")}; ${s(b.right, "right side down")}; ${b.minutes.toFixed(0)} min`] as [
           string,
           string,
         ];
@@ -601,7 +625,7 @@ function PostureByDepth({ track, collectId, linkTo }: { track: Track; collectId:
             const share = (100 * b.minutes) / Math.max(1e-9, totalMin);
             return (
               <g key={`hist:${b.key}`}>
-                <title>{`${b.top}-${b.bottom} m, ${b.period}: ${b.minutes.toFixed(0)} min, ${share.toFixed(1)} % of the time summarized`}</title>
+                <title>{`${band(b)}, ${b.period}: ${b.minutes.toFixed(0)} min, ${share.toFixed(1)} % of the time summarized`}</title>
                 <rect x={hist0} y={y - 4} width={Math.max(0.5, len)} height={8} fill={b.period === "day" ? DAY : NIGHT} fillOpacity={0.7} />
                 <text x={hist0 + len + 4} y={y + 3} fontSize={8} fill="currentColor" opacity={0.55}>
                   {share < 1 ? "<1" : share.toFixed(0)}%
@@ -623,18 +647,18 @@ function PostureByDepth({ track, collectId, linkTo }: { track: Track; collectId:
           )}
           {rows.map((b, row) => {
             const y = row * rowH + rowH / 2;
-            const band = `${b.top}-${b.bottom} m`;
+            const bandText = band(b);
             const showBand = row === 0 || rows[row - 1]!.top !== b.top;
             const color = b.period === "day" ? DAY : NIGHT;
             return (
               <g key={b.key} opacity={b.minutes < 10 ? 0.5 : 1}>
                 {showBand && (
                   <text x={labelW - 8} y={y + 3} textAnchor="end" fontSize={9} fill="currentColor" opacity={0.7}>
-                    {band}
+                    {bandText}
                   </text>
                 )}
                 <text x={mid} y={y + 3} textAnchor="middle" fontSize={8} fill={color} opacity={0.85}>
-                  <title>{`${band}, ${b.period}: within ${UPRIGHT_DEG} deg of upright ${(100 * b.upright).toFixed(0)} % of the time`}</title>
+                  <title>{`${bandText}, ${b.period}: within ${UPRIGHT_DEG} deg of upright ${(100 * b.upright).toFixed(0)} % of the time`}</title>
                   {(100 * b.upright).toFixed(0)}%
                 </text>
                 {(
@@ -645,7 +669,7 @@ function PostureByDepth({ track, collectId, linkTo }: { track: Track; collectId:
                 ).map(([s, sign]) =>
                   s.share > 0 && Number.isFinite(s.median) ? (
                     <g key={sign}>
-                      <title>{`${band}, ${b.period}, ${sign < 0 ? "left" : "right"} side down: ${(100 * s.share).toFixed(0)} % of the time, median ${s.median.toFixed(0)} deg (middle half ${s.p25.toFixed(0)} to ${s.p75.toFixed(0)}), ${b.minutes.toFixed(0)} min in the band`}</title>
+                      <title>{`${bandText}, ${b.period}, ${sign < 0 ? "left" : "right"} side down: ${(100 * s.share).toFixed(0)} % of the time, median ${s.median.toFixed(0)} deg (middle half ${s.p25.toFixed(0)} to ${s.p75.toFixed(0)}), ${b.minutes.toFixed(0)} min in the band`}</title>
                       <line
                         x1={x(s.p25, sign)}
                         x2={x(s.p75, sign)}
@@ -690,17 +714,20 @@ const utcHm = (t: number) => new Date(t * 1000).toISOString().slice(11, 16);
  * marks come from, its layers shaded, and the animal's depth at the cursor marked.
  */
 function PassProfile({ tr, track, cursor, onClose }: { tr: Transit; track: Track; cursor: number; onClose: () => void }) {
+  const units = unitLabels(useUnits());
   const W = 320;
   const H = 220;
   const L = 40;
   const B = 22;
-  const zMax = Math.ceil(tr.depth[tr.depth.length - 1]! / 50) * 50;
-  const temps = Array.from(tr.temp);
+  // Drawn in the chosen units: depths (z) and temperatures converted here, the layers where they are drawn.
+  const depths = Array.from(tr.depth, (z) => toLength(z));
+  const zMax = Math.ceil(depths[depths.length - 1]! / 50) * 50;
+  const temps = Array.from(tr.temp, (c) => toTemp(c));
   const tLo = Math.floor(Math.min(...temps));
   const tHi = Math.ceil(Math.max(...temps));
   const x = (v: number) => L + ((v - tLo) / Math.max(1, tHi - tLo)) * (W - L - 8);
   const y = (z: number) => 6 + (z / zMax) * (H - B - 6);
-  const zNow = track.depth[cursor]!;
+  const zNow = toLength(track.depth[cursor]!);
   const zStep = niceStep(zMax, 5);
   const tStep = Math.max(1, niceStep(tHi - tLo, 5));
   const kind = tr.partial ? "Partial pass" : tr.dir === "down" ? "Descent" : "Ascent";
@@ -716,7 +743,7 @@ function PassProfile({ tr, track, cursor, onClose }: { tr: Transit; track: Track
         <span className="flex-1">
           {kind} at {when} UTC
           {tr.layers.length
-            ? `: ${tr.layers.map((l, k) => `${k ? "lower" : "upper"} thermocline ${l.peak.toFixed(0)} m`).join(", ")}`
+            ? `: ${tr.layers.map((l, k) => `${k ? "lower" : "upper"} thermocline ${lengthText(l.peak)}`).join(", ")}`
             : ": no thermocline"}
         </span>
         <button type="button" onClick={onClose} aria-label="Close the profile" className="px-1 text-muted hover:text-white">
@@ -726,44 +753,45 @@ function PassProfile({ tr, track, cursor, onClose }: { tr: Transit; track: Track
       <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={`Temperature against depth, ${kind.toLowerCase()} at ${when} UTC`}>
         {tr.layers.map((l, k) => (
           <g key={k}>
-            <title>{`${k ? "Lower" : "Upper"} thermocline: ${l.top.toFixed(0)} to ${l.bottom.toFixed(0)} m, steepest at ${l.peak.toFixed(0)} m, ${l.grad.toFixed(2)} °C/m`}</title>
-            <rect x={L} width={W - L - 8} y={y(l.top)} height={Math.max(1, y(l.bottom) - y(l.top))} fill={THERMO_COLORS[k]} fillOpacity={0.12} />
-            <line x1={L} x2={W - 8} y1={y(l.peak)} y2={y(l.peak)} stroke={THERMO_COLORS[k]} strokeDasharray={k ? "1 3" : "5 3"} />
+            <title>{`${k ? "Lower" : "Upper"} thermocline: ${toLength(l.top).toFixed(0)} to ${lengthText(l.bottom)}, steepest at ${lengthText(l.peak)}, ${gradientText(l.grad)}`}</title>
+            <rect x={L} width={W - L - 8} y={y(toLength(l.top))} height={Math.max(1, y(toLength(l.bottom)) - y(toLength(l.top)))} fill={THERMO_COLORS[k]} fillOpacity={0.12} />
+            <line x1={L} x2={W - 8} y1={y(toLength(l.peak))} y2={y(toLength(l.peak))} stroke={THERMO_COLORS[k]} strokeDasharray={k ? "1 3" : "5 3"} />
           </g>
         ))}
         {Array.from({ length: Math.floor(zMax / zStep) + 1 }, (_, j) => j * zStep).map((z) => (
           <text key={`z${z}`} x={L - 4} y={y(z) + 3} textAnchor="end" fontSize={9} fill="currentColor" opacity={0.6}>
-            {z} m
+            {z} {units.length}
           </text>
         ))}
         {Array.from({ length: Math.floor((tHi - tLo) / tStep) + 1 }, (_, j) => tLo + j * tStep).map((v) => (
           <text key={`t${v}`} x={x(v)} y={H - 6} textAnchor="middle" fontSize={9} fill="currentColor" opacity={0.6}>
-            {v} °C
+            {v} {units.temp}
           </text>
         ))}
         <polyline
-          points={Array.from(tr.depth, (z, j) => `${x(tr.temp[j]!).toFixed(1)},${y(z).toFixed(1)}`).join(" ")}
+          points={depths.map((z, j) => `${x(temps[j]!).toFixed(1)},${y(z).toFixed(1)}`).join(" ")}
           fill="none"
           stroke="#f87171"
           strokeWidth={1.5}
         />
         {Number.isFinite(zNow) && zNow <= zMax && (
           <g>
-            <title>{`The animal at the cursor: ${zNow.toFixed(0)} m`}</title>
+            <title>{`The animal at the cursor: ${zNow.toFixed(0)} ${units.length}`}</title>
             <line x1={L} x2={W - 8} y1={y(zNow)} y2={y(zNow)} stroke="#facc15" strokeOpacity={0.7} />
           </g>
         )}
       </svg>
       <p className="mt-1 text-muted">
         Shaded: the thermocline layers. Yellow: the animal at the cursor.
-        {tr.lagM != null && ` Sensor lag ${tr.lagM} m.`} <GuideLink to="viewer.html#thermoclines" />
+        {tr.lagM != null && ` Sensor lag ${lengthText(tr.lagM)}.`} <GuideLink to="viewer.html#thermoclines" />
       </p>
     </div>
   );
 }
 
-/** Depth ticks for the section's square-root axis, up to its bottom. */
+/** Depth ticks for the section's square-root axis, up to its bottom: in meters, and in feet. */
 const SECTION_TICKS = [0, 10, 25, 50, 100, 200, 400, 800];
+const SECTION_TICKS_FT = [0, 25, 50, 100, 250, 500, 1000, 2500];
 
 /**
  * The whole deployment's temperature section from the tag's own passes: each pass a column colored by the
@@ -793,6 +821,7 @@ function TemperatureSection({
   linkTo?: (anchor: string) => string;
 }) {
   const clip = `sec${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  useUnits();
   const transits = useMemo(() => thermoclines(track), [track]);
   const scale = useMemo(() => temperatureScale(track), [track]);
   const fig = useRef<HTMLElement>(null);
@@ -926,14 +955,16 @@ function TemperatureSection({
         {night.map((n, k) => (
           <rect key={`n${k}`} x={n.x0} width={Math.max(0, n.x1 - n.x0)} y={T} height={H - T - B} fill={n.fill} />
         ))}
-        {SECTION_TICKS.filter((z) => z <= zMax).map((z) => (
-          <g key={`z${z}`}>
-            <line x1={L} x2={W - R} y1={y(z)} y2={y(z)} stroke="currentColor" strokeOpacity={0.08} />
-            <text x={L - 4} y={y(z) + 3} textAnchor="end" fontSize={9} fill="currentColor" opacity={0.6}>
-              {z} m
-            </text>
-          </g>
-        ))}
+        {(speedIsSI() ? SECTION_TICKS.map((z) => ({ z, label: z })) : SECTION_TICKS_FT.map((d) => ({ z: fromLength(d), label: d })))
+          .filter((t) => t.z <= zMax)
+          .map(({ z, label }) => (
+            <g key={`z${label}`}>
+              <line x1={L} x2={W - R} y1={y(z)} y2={y(z)} stroke="currentColor" strokeOpacity={0.08} />
+              <text x={L - 4} y={y(z) + 3} textAnchor="end" fontSize={9} fill="currentColor" opacity={0.6}>
+                {label} {unitLabels().length}
+              </text>
+            </g>
+          ))}
         {days.map((d) => (
           <text key={d.label} x={d.x} y={H - 6} textAnchor="middle" fontSize={9} fill="currentColor" opacity={0.6}>
             {d.label}
@@ -943,7 +974,7 @@ function TemperatureSection({
           <g key={tr.i0} opacity={tr.partial ? 0.6 : 1} clipPath={`url(#${clip})`}>
             <title>
               {`${tr.partial ? "Partial pass" : tr.dir === "down" ? "Descent" : "Ascent"} at ${utcHm(tr.tStart)} UTC` +
-                (tr.layers.length ? `: ${tr.layers.map((l, k) => `${k ? "lower" : "upper"} thermocline ${l.peak.toFixed(0)} m`).join(", ")}` : "")}
+                (tr.layers.length ? `: ${tr.layers.map((l, k) => `${k ? "lower" : "upper"} thermocline ${lengthText(l.peak)}`).join(", ")}` : "")}
             </title>
             {cells.map((c, k) => (
               <rect key={k} x={x0} width={Math.max(1, x1 - x0)} y={c.y0} height={Math.max(0.5, c.y1 - c.y0)} fill={c.fill} />
@@ -1396,7 +1427,8 @@ export default function Charts({
     const b = Math.min(end, winSet[1]);
     return b - a >= MIN_WINDOW_S && (a > start || b < end) ? [a, b] : null;
   }, [winSet, start, end]);
-  const series = useMemo(() => chartSeries(track, dem, win), [track, dem, win]);
+  const units = useUnits();
+  const series = useMemo(() => chartSeries(track, dem, win, units), [track, dem, win, units]);
   // A window of `span` seconds around `at`, kept inside the track; the whole track (null) when it would cover it.
   const place = useMemo(
     () => (at: number, before: number, after: number) => {

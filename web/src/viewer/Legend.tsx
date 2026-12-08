@@ -6,6 +6,33 @@ import type { OceanModel } from "./track";
 import { LENGTH_FULL_M_S } from "./currentArrows";
 import { elevationColor, trackDepthColor, type DepthScale } from "./dem";
 import { temperatureColor, type TemperatureScale } from "./temperature";
+import {
+  fromLength,
+  fromSpeed,
+  fromTemp,
+  rangeTicks,
+  speedIsSI,
+  tempIsSI,
+  tempText,
+  toLength,
+  toSpeed,
+  toTemp,
+  unitLabels,
+  useUnits,
+} from "../lib/units";
+
+/** A quantity a color bar can show in the chosen units. */
+type Quantity = "length" | "speed" | "temp";
+
+/** SI to display and back, for a quantity in the chosen units; null when it shows in SI. */
+function converter(q: Quantity | undefined): { to: (v: number) => number; from: (v: number) => number } | null {
+  if (q === "length" || q === "speed") {
+    if (speedIsSI()) return null;
+    return q === "length" ? { to: (v) => toLength(v), from: (v) => fromLength(v) } : { to: (v) => toSpeed(v), from: (v) => fromSpeed(v) };
+  }
+  if (q === "temp") return tempIsSI() ? null : { to: (v) => toTemp(v), from: (v) => fromTemp(v) };
+  return null;
+}
 
 type Rgb = [number, number, number];
 
@@ -23,6 +50,7 @@ function ColorBar({
   color,
   ticks,
   open = true,
+  quantity,
 }: {
   label: string;
   note?: ReactNode;
@@ -32,7 +60,20 @@ function ColorBar({
   color: (v: number) => Rgb;
   ticks: number[];
   open?: boolean;
+  /** The quantity, for ticks in the chosen units (the data's own `ticks` stand in SI). */
+  quantity?: Quantity;
 }) {
+  // In other units: round ticks of the display unit, placed at their SI values; an open bar ends on its own end.
+  const conv = converter(quantity);
+  const shown: { at: number; label: number }[] = conv
+    ? (() => {
+        const lo = conv.to(min);
+        const hi = conv.to(max);
+        const inner = rangeTicks(lo, hi, 3).filter((d) => !open || hi - d > 0.15 * (hi - lo));
+        if (open) inner.push(Number(hi.toPrecision(2)));
+        return inner.map((d) => ({ at: conv.from(d), label: d }));
+      })()
+    : ticks.map((t) => ({ at: t, label: t }));
   const stops = Array.from({ length: 13 }, (_, k) => {
     const v = min + (k / 12) * (max - min);
     return `${css(color(v))} ${((k / 12) * 100).toFixed(1)}%`;
@@ -43,14 +84,14 @@ function ColorBar({
       {note && <p className="-mt-0.5 mb-0.5 opacity-80">{note}</p>}
       <div className="h-2 rounded-sm" style={{ background: `linear-gradient(to right, ${stops.join(", ")})` }} />
       <div className="relative h-3 font-mono">
-        {ticks.map((t, k) => (
+        {shown.map((t, k) => (
           <span
-            key={t}
+            key={t.label}
             className="absolute"
-            style={{ left: `${((t - min) / (max - min || 1)) * 100}%`, transform: `translateX(${k === 0 ? 0 : k === ticks.length - 1 ? -100 : -50}%)` }}
+            style={{ left: `${((t.at - min) / (max - min || 1)) * 100}%`, transform: `translateX(${k === 0 ? 0 : k === shown.length - 1 ? -100 : -50}%)` }}
           >
-            {t}
-            {open && k === ticks.length - 1 ? "+" : ""}
+            {t.label}
+            {open && k === shown.length - 1 ? "+" : ""}
           </span>
         ))}
       </div>
@@ -81,10 +122,13 @@ function ArrowKey({
   const bar = (table: "light" | "dark") =>
     `linear-gradient(to right, ${Array.from({ length: 13 }, (_, k) => `${css(currentRampColor(at(k / 12), table))} ${((k / 12) * 100).toFixed(1)}%`).join(", ")})`;
   const pos = (v: number) => (Math.log(v / ARROW_KEY_MIN) / Math.log(ARROW_KEY_MAX / ARROW_KEY_MIN)) * 100;
+  // In other units each tick reads its speed to one figure, placed where that speed is.
+  const ticks = speedIsSI() ? ARROW_TICKS.map((t) => ({ at: t, label: t })) : ARROW_TICKS.map((t) => Number(toSpeed(t).toPrecision(1))).map((d) => ({ at: fromSpeed(d), label: d }));
+  const unit = unitLabels().speed;
   return (
     <div>
       <p className="mb-0.5 flex items-center gap-1">
-        {lines ? "Current lines (m/s)" : "Current arrows (m/s)"}
+        {lines ? `Current lines (${unit})` : `Current arrows (${unit})`}
         <span className="pointer-events-auto">
           <GuideLink to="viewer.html#current-direction" />
         </span>
@@ -95,19 +139,19 @@ function ArrowKey({
         </p>
       ) : (
         <p className="-mt-0.5 mb-0.5 opacity-80">
-          {modelPhrase(model)}; head on the track, tail upstream; full length at {LENGTH_FULL_M_S}
+          {modelPhrase(model)}; head on the track, tail upstream; full length at {speedIsSI() ? LENGTH_FULL_M_S : Number(toSpeed(LENGTH_FULL_M_S).toPrecision(2))}
           {tilt != null && `; tilted by the vertical current, x${tilt} like the depth`}
         </p>
       )}
       <div className="h-1.5 rounded-sm" style={{ background: bar(table) }} />
       <div className="relative h-3 font-mono">
-        {ARROW_TICKS.map((t, k) => (
+        {ticks.map((t, k) => (
           <span
-            key={t}
+            key={t.label}
             className="absolute"
-            style={{ left: `${pos(t)}%`, transform: `translateX(${k === 0 ? 0 : k === ARROW_TICKS.length - 1 ? -100 : -50}%)` }}
+            style={{ left: `${Math.min(100, Math.max(0, pos(t.at)))}%`, transform: `translateX(${k === 0 ? 0 : k === ticks.length - 1 ? -100 : -50}%)` }}
           >
-            {t}
+            {t.label}
           </span>
         ))}
       </div>
@@ -149,12 +193,15 @@ export function Legend({
   temperatureMid?: number | null;
   species?: string;
 }) {
+  useUnits();
+  const units = unitLabels();
   return (
     <div className="pointer-events-none absolute top-2 left-2 w-44 space-y-1 rounded bg-panel/85 px-2 py-1.5 text-[10px] text-muted">
-      <ColorBar label="Seafloor depth (m)" max={3000} color={(d) => elevationColor(-d)} ticks={[0, 1000, 2000, 3000]} />
+      <ColorBar label={`Seafloor depth (${units.length})`} max={3000} color={(d) => elevationColor(-d)} ticks={[0, 1000, 2000, 3000]} quantity="length" />
       {depth && (
         <ColorBar
-          label="Animal depth (m)"
+          label={`Animal depth (${units.length})`}
+          quantity="length"
           note={depth.basis === "species" && species ? <>all <i>{species}</i> tracks</> : "this track only"}
           max={depth.max}
           color={(d) => trackDepthColor(d, depth.max)}
@@ -164,8 +211,9 @@ export function Legend({
       )}
       {temperature && (
         <ColorBar
-          label="Water temperature (°C)"
-          note={`mean per ${Math.round(temperature.stretch_s)} s (per sample up close), this track${temperatureMid != null ? `; middle ${temperatureMid} °C` : ""}`}
+          label={`Water temperature (${units.temp})`}
+          quantity="temp"
+          note={`mean per ${Math.round(temperature.stretch_s)} s (per sample up close), this track${temperatureMid != null ? `; middle ${tempText(temperatureMid)}` : ""}`}
           min={temperature.lo}
           max={temperature.hi}
           color={(v) => temperatureColor(v, temperature.lo, temperature.hi, temperatureMid)}
@@ -184,7 +232,8 @@ export function Legend({
       )}
       {current && (
         <ColorBar
-          label="Ocean current (m/s)"
+          label={`Ocean current (${units.speed})`}
+          quantity="speed"
           note={`${modelPhrase(current.model)}, mean per ${Math.round(current.stretch_s)} s (per sample up close); gray: no value`}
           max={current.max}
           color={(v) => currentColor(v, current.max)}

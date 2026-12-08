@@ -1,3 +1,4 @@
+import { lengthText, longText, toLength, toLong, unitLabels, useUnits } from "../lib/units";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router";
 import { useQueries } from "@tanstack/react-query";
@@ -65,6 +66,8 @@ const bearing = (north: number, east: number) => ((Math.atan2(east, north) * 180
  * a dot at the same time), and charts of the seafloor under each track and how far apart they run.
  */
 export default function ComparePage() {
+  const units = useUnits();
+  const lu = useMemo(() => unitLabels(units), [units]);
   const depId = decodeURIComponent(useParams().id ?? "");
   const dep = useDeployment(depId);
   const rows = useMemo(() => dep.data?.tracks ?? [], [dep.data]);
@@ -168,32 +171,32 @@ export default function ComparePage() {
     const xs = idx.map((i) => timeOf(base, i));
     const shownVariants = variants.filter((v) => visible.has(v.row.run_id));
     const depthLines = [
-      { ys: idx.map((i) => -base.depth[i]!), color: "#e5e7eb", label: "Animal", fmt: (v: number) => `${(-v).toFixed(0)} m` },
+      { ys: idx.map((i) => -toLength(base.depth[i]!, units)), color: "#e5e7eb", label: "Animal", fmt: (v: number) => `${(-v).toFixed(0)} ${lu.length}` },
       ...shownVariants
         .filter((v) => v.dem)
         .map((v) => ({
-          ys: seafloorUnder(base, v.track, v.dem!, idx).map((d) => -d),
+          ys: seafloorUnder(base, v.track, v.dem!, idx).map((d) => -toLength(d, units)),
           color: v.color,
           dash: "3 2",
           width: 1.2,
           label: `Seafloor under: ${v.info.label}`,
-          fmt: (x: number) => `${(-x).toFixed(0)} m`,
+          fmt: (x: number) => `${(-x).toFixed(0)} ${lu.length}`,
         })),
     ];
     const sepLines = shownVariants
       .filter((v) => v !== primary)
       .map((v) => ({
-        ys: separation(base, v.track, idx).map((m) => m / 1000),
+        ys: separation(base, v.track, idx).map((m) => toLong(m, units)),
         color: v.color,
         ...(v.dashed ? { dash: "6 3" } : {}),
         label: v.info.label,
-        fmt: (x: number) => `${x.toFixed(2)} km`,
+        fmt: (x: number) => `${x.toFixed(2)} ${lu.long}`,
       }));
     const out: ChartSeries[] = [
       {
         id: "compare-depth",
-        title: "Depth, and the seafloor under each track (m)",
-        unit: "m",
+        title: `Depth, and the seafloor under each track (${lu.length})`,
+        unit: lu.length,
         xs,
         lines: depthLines,
         caption: "Depth is the same in every track; the seafloor differs. The animal below a seafloor line puts that track inside the seabed.",
@@ -203,8 +206,8 @@ export default function ComparePage() {
     if (sepLines.length)
       out.push({
         id: "compare-separation",
-        title: `Distance from the selected track (km): ${primary.info.label}`,
-        unit: "km",
+        title: `Distance from the selected track (${lu.long}): ${primary.info.label}`,
+        unit: lu.long,
         xs,
         lines: sepLines,
         zero: true,
@@ -212,7 +215,7 @@ export default function ComparePage() {
         doc: "currents.html#comparing-reconstructions",
       });
     return out;
-  }, [primary, variants, visible]);
+  }, [primary, variants, visible, units, lu]);
 
   const onTime = useCallback((t: number) => pt && setCursor(indexAt(pt, t)), [pt]);
 
@@ -329,15 +332,15 @@ export default function ComparePage() {
                     </td>
                     <td className="pr-4 font-mono text-xs">
                       {s.current?.driftEnd
-                        ? `${km(Math.hypot(s.current.driftEnd.north, s.current.driftEnd.east))} km toward ${fmt(bearing(s.current.driftEnd.north, s.current.driftEnd.east), 0)} deg`
+                        ? `${longText(Math.hypot(s.current.driftEnd.north, s.current.driftEnd.east))} toward ${fmt(bearing(s.current.driftEnd.north, s.current.driftEnd.east), 0)} deg`
                         : "--"}
                     </td>
-                    <td className="pr-4 font-mono text-xs">{s.missBefore != null ? `${km(s.missBefore)} km` : "--"}</td>
+                    <td className="pr-4 font-mono text-xs">{s.missBefore != null ? longText(s.missBefore) : "--"}</td>
                     <td className="pr-4 font-mono text-xs">
                       {s.placement.scale != null ? `x${s.placement.scale.toFixed(3)}, ${fmt(s.placement.rotationDeg, 1)} deg` : "--"}
                     </td>
                     <td className="pr-4 font-mono text-xs">
-                      {s.floor ? `${pct(s.floor.share)}, deepest ${fmt(s.floor.maxBelowM, 0)} m` : v.dem ? "--" : "no DEM yet"}
+                      {s.floor ? `${pct(s.floor.share)}, deepest ${lengthText(s.floor.maxBelowM)}` : v.dem ? "--" : "no DEM yet"}
                     </td>
                     <td className="font-mono text-xs">
                       {v.row.sim_git_commit.slice(0, 7)}

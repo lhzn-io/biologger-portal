@@ -19,6 +19,18 @@ reviewed" in the table; the box is kept in the page's link (``?unreviewed=1``). 
 them in; such a run can reach past the relief, where it is drawn over the plain background. The published viewer has only the runs shared
 there, so it shows the box only for a deployment shared without a reviewed track.
 
+.. _units:
+
+Units
+-----
+
+Two toggles at the top right of every page set the display units: ``m/s | kts | mph`` and ``°C | °F``. The
+first sets speeds and lengths together: m/s with meters, kilometers and cm/s for the vertical current; kts
+with knots, feet, nautical miles and feet per hour; mph with miles per hour, feet, miles and feet per hour.
+They apply to the cursor readout, the 3D view's hover, the legends, the charts, the studio timeline, the
+physics inspector's speeds and the compare page. The choice is kept in this browser only; links, saved
+moments, the Collect texts and the reconstruction notes stay metric, as does this guide.
+
 Track pages
 -----------
 

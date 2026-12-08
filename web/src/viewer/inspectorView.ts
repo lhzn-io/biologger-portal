@@ -9,6 +9,7 @@
  * Built once per scene; each frame only sets the body's quaternion, the arrows' lengths and directions, and the
  * cameras.
  */
+import { speedText } from "../lib/units";
 import CameraControls from "camera-controls";
 import * as THREE from "three";
 import { createVantage, type Vantage } from "../vendor/vantagekit/vantagekit-three.js";
@@ -211,8 +212,8 @@ const edgeCache = new WeakMap<THREE.BufferGeometry, THREE.EdgesGeometry>();
 
 const fmtDeg = (d: number) => (Number.isFinite(d) ? `${Math.round(d)}°` : "--");
 const fmtSigned = (d: number) => (Number.isFinite(d) ? `${d >= 0 ? "+" : "-"}${Math.abs(Math.round(d))}°` : "--");
-/** A vertical velocity as the legend gives it: m/s to 0.01, up positive. */
-const signedMPerS = (v: THREE.Vector3 | null) => (v ? `${v.y >= 0 ? "+" : "-"}${Math.abs(v.y).toFixed(2)} m/s` : "--");
+/** A vertical velocity as the legend gives it: to 0.01 in the chosen speed unit, up positive. */
+const signedMPerS = (v: THREE.Vector3 | null) => (v ? `${v.y >= 0 ? "+" : "-"}${speedText(Math.abs(v.y))}` : "--");
 
 export class InspectorView {
   private readonly scene = new THREE.Scene();

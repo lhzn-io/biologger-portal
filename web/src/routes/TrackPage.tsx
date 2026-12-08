@@ -34,11 +34,13 @@ import StudioStrip from "../viewer/StudioStrip";
 import { temperatureScale } from "../viewer/temperature";
 import { layerDepths, thermoclines } from "../viewer/thermocline";
 import { indexAt, loadTrack, timeOf } from "../viewer/track";
+import { lengthText, speedText as currentSpeedText, tempText, useUnits } from "../lib/units";
 import { describeMethods, methodsText } from "../viewer/methods";
 
 const PLAY_CAMERA_LABELS: Record<PlayCamera, string> = { free: "Free", chase: "Chase", orbit: "Orbit" };
 
 export default function TrackPage() {
+  useUnits();
   const params = useParams();
   const depId = decodeURIComponent(params.id ?? "");
   const linked = decodeURIComponent(params.run ?? "");
@@ -397,18 +399,18 @@ export default function TrackPage() {
         <dl className="grid grid-cols-2 gap-x-6 gap-y-1 font-mono text-xs md:grid-cols-5">
           <Item label="Time (UTC)" value={r.time_utc} />
           <Item label="Position" value={`${fmt(r.lat, 5)}, ${fmt(r.lon, 5)}`} />
-          {/* One style throughout: whole meters and degrees, m/s to 0.01, m/s^2 to 0.1 (g to 0.01), as the inspector. */}
-          <Item label="Depth" value={`${fmt(r.depth_m, 0)} m`} />
-          {r.temperature_c != null && <Item label="Water temperature" value={`${fmt(r.temperature_c, 1)} °C`} />}
+          {/* One style throughout: whole meters (feet) and degrees, speeds to 0.01, m/s^2 to 0.1 (g to 0.01), as the inspector. */}
+          <Item label="Depth" value={lengthText(r.depth_m)} />
+          {r.temperature_c != null && <Item label="Water temperature" value={tempText(r.temperature_c)} />}
           {hasThermocline && (
             <Item
               label="Thermoclines (from the tag)"
-              value={([0, 1] as const).map((k) => layerDepths(tr, k)[cursor]!).filter(Number.isFinite).map((d) => `${fmt(d, 0)} m`).join(", ") || "--"}
+              value={([0, 1] as const).map((k) => layerDepths(tr, k)[cursor]!).filter(Number.isFinite).map((d) => lengthText(d)).join(", ") || "--"}
             />
           )}
           {r.moon && <Item label="Moon" value={moonText(r.moon)} />}
-          <Item label="Seafloor (DEM)" value={r.seafloor_depth_m == null ? "--" : `${fmt(r.seafloor_depth_m, 0)} m`} />
-          <Item label="Above seafloor" value={r.above_seafloor_m == null ? "--" : `${fmt(r.above_seafloor_m, 0)} m`} />
+          <Item label="Seafloor (DEM)" value={r.seafloor_depth_m == null ? "--" : lengthText(r.seafloor_depth_m)} />
+          <Item label="Above seafloor" value={r.above_seafloor_m == null ? "--" : lengthText(r.above_seafloor_m)} />
           <Item label={tr.headingSource === "tag" ? "Heading" : "Heading (fix bearing; no magnetometer)"} value={`${fmt(((r.heading_deg % 360) + 360) % 360, 0)}°`} />
           <Item label="Pitch" value={`${fmt(r.pitch_deg, 0)}°`} />
           <Item label="Roll" value={`${fmt(r.roll_deg, 0)}°`} />
@@ -419,13 +421,13 @@ export default function TrackPage() {
           {r.current != null && (
             <Item
               label="Ocean current (model)"
-              value={Number.isFinite(r.current.speed_m_s) ? `${fmt(r.current.speed_m_s, 2)} m/s toward ${fmt(r.current.toward_deg, 0)}°` : "no value"}
+              value={Number.isFinite(r.current.speed_m_s) ? `${currentSpeedText(r.current.speed_m_s)} toward ${fmt(r.current.toward_deg, 0)}°` : "no value"}
             />
           )}
           {r.current?.up_m_s != null && (
             <Item label="Vertical current (model)" value={Number.isFinite(r.current.up_m_s) ? upText(r.current.up_m_s) : "no value"} />
           )}
-          <Item label="From start fix" value={`${fmt(r.north_m, 0)} m N, ${fmt(r.east_m, 0)} m E`} />
+          <Item label="From start fix" value={`${lengthText(r.north_m)} N, ${lengthText(r.east_m)} E`} />
         </dl>
         <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
           {playbar}
@@ -448,7 +450,7 @@ export default function TrackPage() {
             <MomentForm
               key={`${depId}:${runId}`}
               suggestedTitle={defaultTitle(depId, timeOf(tr, cursor), r.depth_m)}
-              at={`${momentTime(timeOf(tr, cursor))} UTC${Number.isFinite(r.depth_m) ? `, ${Math.round(r.depth_m)} m` : ""}`}
+              at={`${momentTime(timeOf(tr, cursor))} UTC${Number.isFinite(r.depth_m) ? `, ${lengthText(r.depth_m)}` : ""}`}
               draft={() => {
                 view.current?.writeLink(); // the address bar gets the camera and cursor as they are now
                 return { deployment_id: depId, run_id: runId, t: timeOf(tr, cursor), path: location.pathname + location.search };

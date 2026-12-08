@@ -12,6 +12,7 @@
  * track rigidly (manifest heading_correction_deg and the placement step's scale), which the inset notes rather
  * than draws, since a scaled current would no longer be the model's current.
  */
+import { speedText } from "../lib/units";
 import * as THREE from "three";
 import { angleAt, splitPosition, valueAt } from "./playback";
 import type { Track } from "./track";
@@ -256,9 +257,9 @@ export function climbRate(track: Track, at: number): number {
   return dt > 0 && Number.isFinite(dz) ? -dz / dt : NaN;
 }
 
-/** A speed as the inset labels it: m/s to 0.01, the unit of the ring and of the accelerations' m/s^2. */
+/** A speed as the inset labels it: to 0.01 in the chosen unit (the ring and the accelerations stay in m/s). */
 export function mPerS(v: THREE.Vector3 | null): string {
-  return v ? `${v.length().toFixed(2)} m/s` : "--";
+  return v ? speedText(v.length()) : "--";
 }
 
 /** An acceleration as the inset labels it: m/s^2 to one decimal. */

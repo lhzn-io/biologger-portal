@@ -9,6 +9,7 @@ import type { CurrentArrow } from "./currentArrows";
 import type { Dem } from "./dem";
 import { accelDigits, accelUnit, fmt, moonText, readoutAt } from "./readout";
 import { timeOf, type Track } from "./track";
+import { lengthText, longText, speedText, tempText } from "../lib/units";
 
 /** How close (CSS px) the pointer must be to the track or an arrow's shaft to show its readout. */
 export const HOVER_PX = 8;
@@ -95,16 +96,16 @@ export function sampleLines(track: Track, dem: Dem | null, i: number): string[] 
   const unit = track.units.odba || track.units.vedba;
   const out = [
     `${utc(track, i)} UTC`,
-    `depth ${fmt(r.depth_m, 0)} m${r.above_seafloor_m != null ? `, ${fmt(r.above_seafloor_m, 0)} m above seafloor` : ""}` +
-      (r.temperature_c != null ? `, ${fmt(r.temperature_c, 1)} °C` : ""),
+    `depth ${lengthText(r.depth_m)}${r.above_seafloor_m != null ? `, ${lengthText(r.above_seafloor_m)} above seafloor` : ""}` +
+      (r.temperature_c != null ? `, ${tempText(r.temperature_c)}` : ""),
     `heading ${fmt((r.heading_deg % 360 + 360) % 360, 0)} deg, pitch ${fmt(r.pitch_deg, 0)} deg`,
   ];
   if (r.odba != null) out.push(`ODBA ${fmt(r.odba, accelDigits(unit))} ${accelUnit(unit)}`);
-  if (track.speed) out.push(`through water ${fmt(track.speed[i], 2)} m/s`);
+  if (track.speed) out.push(`through water ${speedText(track.speed[i]!)}`);
   if (r.current) {
     out.push(
       Number.isFinite(r.current.speed_m_s)
-        ? `current ${fmt(r.current.speed_m_s, 2)} m/s toward ${fmt(r.current.toward_deg, 0)} deg (model)`
+        ? `current ${speedText(r.current.speed_m_s)} toward ${fmt(r.current.toward_deg, 0)} deg (model)`
         : "current: no model value here",
     );
     if (r.current.up_m_s != null && Number.isFinite(r.current.up_m_s)) out.push(`vertical current ${upText(r.current.up_m_s)} (model)`);
@@ -137,7 +138,7 @@ export interface StreamlineSeed {
  */
 export function streamlineLines(track: Track, l: StreamlineSeed, source: string, provenance: string | null = null): string[] {
   const up = track.current?.up?.[l.i];
-  const out = [`${utc(track, l.i)} UTC, ${fmt(l.depth, 0)} m`, `horizontal ${fmt(l.speed, 2)} m/s toward ${fmt(towardDeg(l.east, l.north), 0)} deg`];
+  const out = [`${utc(track, l.i)} UTC, ${lengthText(l.depth)}`, `horizontal ${speedText(l.speed)} toward ${fmt(towardDeg(l.east, l.north), 0)} deg`];
   if (up != null && Number.isFinite(up)) out.push(`vertical ${upText(up)}`);
   out.push(source);
   if (provenance) out.push(provenance);
@@ -146,11 +147,11 @@ export function streamlineLines(track: Track, l: StreamlineSeed, source: string,
 
 /** The tooltip for one current arrow: the stretch of track it averages, from its start time. */
 export function arrowLines(track: Track, a: CurrentArrow, stepM: number): string[] {
-  const along = stepM >= 1000 ? `${stepM / 1000} km` : `${stepM} m`;
+  const along = stepM >= 1000 ? longText(stepM, stepM % 1000 ? 1 : 0) : lengthText(stepM);
   const out = [
     `current, mean over ${along} of track`,
     `${utc(track, a.from)} UTC, over ${duration(timeOf(track, a.to) - timeOf(track, a.from))}`,
-    `${fmt(a.speed, 2)} m/s toward ${fmt(a.toward, 0)} deg (${track.current?.model.id || track.current?.model.label ? modelPhrase(track.current.model) : "model"})`,
+    `${speedText(a.speed)} toward ${fmt(a.toward, 0)} deg (${track.current?.model.id || track.current?.model.label ? modelPhrase(track.current.model) : "model"})`,
   ];
   if (track.current?.up && a.up !== 0) out.push(`vertical ${upText(a.up)} (mean)`);
   if (a.missingShare > 0) out.push(`no model value for ${Math.round(a.missingShare * 100)}% of it`);

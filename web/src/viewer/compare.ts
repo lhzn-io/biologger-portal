@@ -2,6 +2,7 @@
  * Comparing reconstructions of one deployment: what each track is (placement and current correction, from its
  * pipeline record), its color, and the numbers the compare page's table shows.
  */
+import { lengthText } from "../lib/units";
 import { donorName, modelFromParams, modelRank } from "./current";
 import { elevationAt, type Dem } from "./dem";
 import { indexAt, timeOf, type PipelineStep, type Track } from "./track";
@@ -89,8 +90,8 @@ export function currentConvergence(track: Track): CurrentConvergence | null {
 /** One sentence for a run whose passes did not settle, or "" (the track page header, the compare table's title). */
 export function convergenceNote(c: CurrentConvergence | null): string {
   if (!c || c.converged) return "";
-  const last = c.lastShiftM == null ? "" : `, last shift ${Math.round(c.lastShiftM).toLocaleString("en-US")} m`;
-  const limit = c.limitM == null ? "" : ` (limit ${Math.round(c.limitM)} m)`;
+  const last = c.lastShiftM == null ? "" : `, last shift ${lengthText(c.lastShiftM)}`;
+  const limit = c.limitM == null ? "" : ` (limit ${lengthText(c.limitM)})`;
   return `Current correction not converged: ${c.passes} passes${last}${limit}; provisional`;
 }
 

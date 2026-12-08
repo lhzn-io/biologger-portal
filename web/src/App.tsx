@@ -1,3 +1,4 @@
+import { UnitsControl } from "./components/UnitsControl";
 import { lazy, Suspense } from "react";
 import { NavLink, Route, Routes } from "react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -38,7 +39,7 @@ export default function App() {
   const editor = useMe().data?.editor ?? false;
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="flex items-center gap-6 border-b border-line bg-panel px-4 py-3">
+      <header className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-line bg-panel px-4 py-3">
         <span className="font-semibold">WHOI-MPG Biologger Portal</span>
         <nav className="flex gap-4 text-sm">
           {NAV.filter((n) => !(published && n.hub) && !(n.editor && !editor) && !(n.publishedOnly && !published)).map((n) => (
@@ -59,6 +60,7 @@ export default function App() {
           </a>
         </nav>
         <span className="ml-auto flex items-center gap-4">
+          <UnitsControl />
           <CollectControls />
           {published ? <SnapshotStatus /> : <WhoAmI />}
           {!published && <ServerStatus />}

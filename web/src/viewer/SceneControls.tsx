@@ -1,3 +1,4 @@
+import { lengthText, tempText, useUnits } from "../lib/units";
 import { GuideLink } from "../components/GuideLink";
 import { useState } from "react";
 import type { DepthScale } from "./dem";
@@ -144,6 +145,7 @@ export default function SceneControls({
   onTempMid: (mid: number | null) => void;
 }) {
   const [open, setOpen] = useState(false);
+  useUnits();
   return (
     <div className="absolute top-2 right-2 flex flex-col items-end gap-1 text-xs">
       <div className="flex items-center gap-1">
@@ -280,7 +282,7 @@ export default function SceneControls({
                       aria-label="Middle of the temperature scale, degrees C"
                       onChange={(e) => onTempMid(Number(e.target.value))}
                     />
-                    <span className="font-mono">{tempMid.toFixed(1)} °C</span>
+                    <span className="font-mono">{tempText(tempMid)}</span>
                   </label>
                 )}
               </div>
@@ -347,7 +349,7 @@ export default function SceneControls({
                 Thermoclines
                 <span className="block opacity-80">
                   {hasThermocline
-                    ? `disks 1 km across under the animal, from the tag's own dive profiles${tempMid != null ? `; dashed ring at ${tempMid.toFixed(1)} °C` : ""}`
+                    ? `disks 1 km across under the animal, from the tag's own dive profiles${tempMid != null ? `; dashed ring at ${tempText(tempMid)}` : ""}`
                     : "no temperature profile in this track"}
                 </span>
               </span>
@@ -406,7 +408,7 @@ export default function SceneControls({
               />
               <span>
                 Same for every {species ? <i>{species}</i> : "species"} track
-                {speciesScale ? ` (0 to ${speciesScale.max} m)` : " (no species recorded)"}
+                {speciesScale ? ` (0 to ${lengthText(speciesScale.max)})` : " (no species recorded)"}
               </span>
             </label>
             <label className="flex items-start gap-2">
@@ -417,7 +419,7 @@ export default function SceneControls({
                 checked={basis === "track" || !speciesScale}
                 onChange={() => onBasis("track")}
               />
-              <span>This track only (0 to {trackScale.max} m)</span>
+              <span>This track only (0 to {lengthText(trackScale.max)})</span>
             </label>
           </fieldset>
         </div>
