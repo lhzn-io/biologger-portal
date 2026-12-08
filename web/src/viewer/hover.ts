@@ -132,7 +132,8 @@ export interface StreamlineSeed {
 /**
  * The tooltip for one current line: the time and depth it starts at on the track; the model's current there,
  * horizontal (speed and direction toward), then vertical when the track carries it; the source (`source`); and the
- * upstream product and retrieval time (`provenance`) when the field names them.
+ * upstream collection, file date and retrieval time (`provenance`, see `CurrentField.provenance`) when the field
+ * names them.
  */
 export function streamlineLines(track: Track, l: StreamlineSeed, source: string, provenance: string | null = null): string[] {
   const up = track.current?.up?.[l.i];

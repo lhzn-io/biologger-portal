@@ -129,13 +129,34 @@ describe("CurrentField.sample", () => {
     expect(() => new CurrentField({ ...meta, schema: "current-field-v0" }, mesh, days)).toThrow(/schema/);
   });
 
-  it("names the upstream product and retrieval time when the field records them", () => {
+  it("names the upstream collection, file date and retrieval time when the field records them", () => {
     const { meta, mesh, days } = encodeCurrentField(gridField({ n: 1, size: 1, flow: () => [0, 0] }));
     expect(new CurrentField(meta, mesh, days).provenance).toBeNull();
     const withModel = (extra: object) => new CurrentField({ ...meta, model: { ...meta.model, ...extra } }, mesh, days).provenance;
-    expect(withModel({ product: "necofs_history", retrieved_utc: "2026-11-25T14:03:27Z" })).toBe("necofs_history, 2026-11-25 14:03 UTC");
+    expect(
+      withModel({
+        product: ["necofs_seaplan_hindcast"],
+        collection: ["Seaplan_33_Hindcast_v1"],
+        modified_utc: ["2026-02-18T21:39:47+00:00", "2026-02-18T21:39:47+00:00"],
+        retrieved_utc: ["2026-12-07T14:50:24+00:00", "2026-12-07T15:01:00+00:00"],
+      }),
+    ).toBe("Seaplan_33_Hindcast_v1, file written 2026-02-18, retrieved 2026-12-07 15:01 UTC");
+    expect(
+      withModel({
+        product: ["necofs_history", "necofs_gom7_archive"],
+        collection: ["necofs_history", "NECOFS_GOM"],
+        modified_utc: ["2025-08-28T14:09:42+00:00", "2025-12-10T17:43:23+00:00"],
+        retrieved_utc: ["2026-12-07T15:02:04+00:00", "2026-12-07T16:38:33+00:00"],
+      }),
+    ).toBe("necofs_history+NECOFS_GOM, files written 2025-08-28 to 2025-12-10, retrieved 2026-12-07 16:38 UTC");
+  });
+
+  it("falls back to the product id for fields exported before the collection was recorded", () => {
+    const { meta, mesh, days } = encodeCurrentField(gridField({ n: 1, size: 1, flow: () => [0, 0] }));
+    const withModel = (extra: object) => new CurrentField({ ...meta, model: { ...meta.model, ...extra } }, mesh, days).provenance;
+    expect(withModel({ product: "necofs_history", retrieved_utc: "2026-11-25T14:03:27Z" })).toBe("necofs_history, retrieved 2026-11-25 14:03 UTC");
     expect(
       withModel({ product: ["necofs_history", "necofs_gom7_archive"], retrieved_utc: ["2026-11-25T14:03:00+00:00", "2026-12-07T14:29:24+00:00"] }),
-    ).toBe("necofs_history+necofs_gom7_archive, 2026-12-07 14:29 UTC");
+    ).toBe("necofs_history+necofs_gom7_archive, retrieved 2026-12-07 14:29 UTC");
   });
 });

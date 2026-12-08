@@ -39,9 +39,35 @@ export interface CurrentFieldHourMeta {
   k1: number;
 }
 
+/** An ISO 8601 time as "2026-12-07 15:01 UTC"; the text itself when it does not parse. */
+function isoMinute(iso: string): string {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? iso : `${d.toISOString().slice(0, 16).replace("T", " ")} UTC`;
+}
+
+/** An ISO 8601 time's UTC day, "2026-02-18"; the text itself when it does not parse. */
+function isoDay(iso: string): string {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? iso : d.toISOString().slice(0, 10);
+}
+
 export interface CurrentFieldMeta {
   schema: string;
-  model: { source: string; label: string; credit: string; product?: string | string[]; retrieved_utc?: string | string[] };
+  /**
+   * The ocean model and, when the exporter recorded them, where its values came from: `product`, forcingkit's id
+   * (`necofs_seaplan_hindcast`); `collection`, the upstream server's own name (SMAST's THREDDS collection,
+   * `Seaplan_33_Hindcast_v1`); `modified_utc`, when the server last wrote the files read; `retrieved_utc`, when the
+   * records were downloaded. Each is one value or several; times are ISO 8601 UTC, first and last.
+   */
+  model: {
+    source: string;
+    label: string;
+    credit: string;
+    product?: string | string[];
+    collection?: string | string[];
+    modified_utc?: string | string[];
+    retrieved_utc?: string | string[];
+  };
   store_schema?: string;
   radius_m: number;
   /** The model's sigma layer count. */
@@ -128,17 +154,22 @@ export class CurrentField {
   }
 
   /**
-   * The upstream product and when it was last retrieved, "necofs_history, 2026-11-25 14:03 UTC", from the field's
-   * optional `model.product` (a product id, or several joined with "+") and `model.retrieved_utc` (an ISO time, or
-   * the first and last of several: the last is shown); null when the field names neither.
+   * Where the field's values came from, "Seaplan_33_Hindcast_v1, file written 2026-02-18, retrieved 2026-12-07
+   * 15:01 UTC": the upstream server's collection (or, for fields exported before it was recorded, forcingkit's
+   * product id), several joined with "+"; the day the server last wrote the files ("files written 2025-08-28 to
+   * 2025-12-10" for a span); and when the records were last downloaded. Each part is left out when the field does not
+   * record it; null when it records none. The written date is the file's, not the model run's or a forecast cycle's.
    */
   get provenance(): string | null {
-    const { product, retrieved_utc: r } = this.meta.model;
-    const iso = Array.isArray(r) ? r[r.length - 1] : r;
-    const d = iso ? new Date(iso) : null;
-    const at = d && !Number.isNaN(d.getTime()) ? `${d.toISOString().slice(0, 16).replace("T", " ")} UTC` : (iso ?? null);
-    const name = Array.isArray(product) ? product.join("+") : product;
-    const parts = [name || null, at].filter(Boolean);
+    const { product, collection, modified_utc: m, retrieved_utc: r } = this.meta.model;
+    const list = (v: string | string[] | undefined) => (v == null ? [] : Array.isArray(v) ? v : [v]);
+    const names = list(collection).length ? list(collection) : list(product);
+    const name = names.length ? names.join("+") : null;
+    const days = [...new Set(list(m).map((iso) => isoDay(iso)))];
+    const written = days.length === 0 ? null : days.length === 1 ? `file written ${days[0]}` : `files written ${days[0]} to ${days[days.length - 1]}`;
+    const last = list(r).at(-1);
+    const retrieved = last ? `retrieved ${isoMinute(last)}` : null;
+    const parts = [name, written, retrieved].filter(Boolean);
     return parts.length ? parts.join(", ") : null;
   }
 
