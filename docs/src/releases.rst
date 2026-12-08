@@ -80,6 +80,26 @@ here. The code changes are on GitHub:
 - **Known issue.** Seafloor depths and the 3D terrain are read up to about 1 km north or south of the track in
   the middle of a terrain crop; track positions are not affected (see 0.4.7).
 
+.. _v0.5.5:
+
+0.5.5 (2026-12-08)
+------------------
+
+- **Display units.** Two toggles at the top right of every page set speeds and lengths to m/s, kts or mph and
+  temperatures to degrees C or F, for the readouts, hover tooltips, legends, charts, studio timeline, inspector and
+  compare page. The choice is kept in this browser; links, saved moments, the Collect texts and the guide stay
+  metric. See :doc:`viewer` ("Units").
+- **A shorter current-line tooltip.** Hovering over a current line shows the time and depth where it starts, the
+  model's horizontal and vertical current at that point of the track, the model's credit and where the values came
+  from. A white ring marks that track point while the tooltip shows. See :doc:`viewer` ("Hover readout").
+- **The current's source in SMAST's terms.** The tooltip's last line names SMAST's THREDDS collection, the day SMAST
+  wrote the files and when they were retrieved: "Seaplan_33_Hindcast_v1, file written 2026-02-18, retrieved
+  2026-12-07 15:01 UTC". The written date is the file's, not the model run's; SMAST rewrote the August 2022
+  hindcast file on 2026-02-18. Fields exported before the collection was recorded show forcingkit's product id.
+- **No mouse hint over the 3D view.** The browser showed the view's mouse controls whenever the pointer rested on it,
+  screenshots included. They are now in the guide ("Moving the view"), opened by a book button beside the view's
+  buttons.
+
 .. _v0.5.4:
 
 0.5.4 (2026-12-07)
