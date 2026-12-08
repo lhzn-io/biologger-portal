@@ -832,6 +832,78 @@ const SECTION_TICKS_FT = [0, 25, 50, 100, 250, 500, 1000, 2500];
  * depth as a faint line, night shaded. A click moves the cursor. Depth is on a square-root scale so the upper
  * layer has room.
  */
+/** Depth rules for the temperature section, in the display unit (meters or feet), to `zMax` (m). */
+function sectionTicks(zMax: number): { z: number; label: number }[] {
+  return (speedIsSI() ? SECTION_TICKS.map((z) => ({ z, label: z })) : SECTION_TICKS_FT.map((d) => ({ z: fromLength(d), label: d }))).filter((t) => t.z <= zMax);
+}
+
+type SectionGeom = {
+  W: number;
+  H: number;
+  zMax: number;
+  x: (t: number) => number;
+  y: (z: number) => number;
+  columns: { tr: Transit; x0: number; x1: number; cells: { y0: number; y1: number; fill: string }[] }[];
+  animal: string;
+  night: { x0: number; x1: number; fill: string }[];
+  joins: { k: 0 | 1; x1: number; y1: number; x2: number; y2: number }[];
+  rules: { x: number; label: string }[];
+};
+
+/** The temperature section's marks, in screen pixels. */
+function SectionDrawing({ geom, clip, xNow }: { geom: SectionGeom; clip: string; xNow: number }) {
+  const { W, H, zMax, x, y, columns, animal, night, joins, rules } = geom;
+  const depthTicks = sectionTicks(zMax);
+  return (
+    <>
+      <defs>
+        <clipPath id={clip}>
+          <rect x={0} y={0} width={W} height={H} />
+        </clipPath>
+      </defs>
+      {night.map((n, k) => (
+        <rect key={`n${k}`} x={n.x0} width={Math.max(0, n.x1 - n.x0)} y={0} height={H} fill={n.fill} />
+      ))}
+      {rules.map((r) => (
+        <line key={`r${r.label}`} x1={r.x} x2={r.x} y1={0} y2={H} stroke="var(--chart-rule)" />
+      ))}
+      {depthTicks.map(({ z, label }) => (
+        <line key={`z${label}`} x1={0} x2={W} y1={y(z)} y2={y(z)} stroke="var(--chart-grid)" strokeDasharray="2 4" />
+      ))}
+      {columns.map(({ tr, x0, x1, cells }) => (
+        <g key={tr.i0} opacity={tr.partial ? 0.6 : 1} clipPath={`url(#${clip})`}>
+          <title>
+            {`${tr.partial ? "Partial pass" : tr.dir === "down" ? "Descent" : "Ascent"} at ${utcHm(tr.tStart)} UTC` +
+              `: ${passLayersText(tr)}`}
+          </title>
+          {cells.map((c, k) => (
+            <rect key={k} x={x0} width={Math.max(1, x1 - x0)} y={c.y0} height={Math.max(0.5, c.y1 - c.y0)} fill={c.fill} />
+          ))}
+        </g>
+      ))}
+      <polyline points={animal} fill="none" stroke="currentColor" strokeOpacity={0.35} strokeWidth={0.7} clipPath={`url(#${clip})`} />
+      {joins.map((j, n) => (
+        <line key={`j${n}`} clipPath={`url(#${clip})`} x1={j.x1} y1={j.y1} x2={j.x2} y2={j.y2} stroke={THERMO_COLORS[j.k]} strokeOpacity={0.8} strokeDasharray={j.k ? "1 3" : "4 3"} />
+      ))}
+      {columns.flatMap(({ tr }) =>
+        tr.layers.map((l, k) =>
+          l.peak > zMax ? null : (
+            <g key={`m${tr.i0}:${k}`} opacity={tr.partial ? 0.55 : 1} clipPath={`url(#${clip})`}>
+              <line x1={x(tr.t)} x2={x(tr.t)} y1={y(l.top)} y2={y(l.bottom)} stroke={THERMO_COLORS[k]} strokeWidth={1.2} strokeOpacity={0.6} />
+              {k ? (
+                <rect x={x(tr.t) - 3} y={y(l.peak) - 3} width={6} height={6} fill="#0b1220" stroke={THERMO_COLORS[k]} strokeWidth={1} />
+              ) : (
+                <circle cx={x(tr.t)} cy={y(l.peak)} r={3} fill={tr.partial ? "none" : "#0b1220"} stroke={THERMO_COLORS[k]} strokeWidth={1} />
+              )}
+            </g>
+          ),
+        ),
+      )}
+      {xNow >= 0 && xNow <= W && <line x1={xNow} x2={xNow} y1={0} y2={H} stroke="#facc15" strokeWidth={1.2} />}
+    </>
+  );
+}
+
 function TemperatureSection({
   track,
   cursor,
@@ -886,23 +958,36 @@ function TemperatureSection({
       ]),
     ]);
   useCollectItem(collectId, title, text, fig);
+  // Laid out as the other charts are (a .plot: the drawing, depth labels in the right margin, dates under it), so its
+  // time axis lines up with theirs; drawn in screen pixels, measured, so the text and markers keep their size.
+  const plot = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState<{ w: number; h: number } | null>(null);
+  const ready = transits.length > 0 && !!scale;
+  useEffect(() => {
+    const svg = plot.current?.querySelector("svg");
+    if (!svg) return;
+    const ro = new ResizeObserver(() => {
+      const r = svg.getBoundingClientRect();
+      const w = Math.round(r.width);
+      const h = Math.round(r.height);
+      setSize((old) => (old && old.w === w && old.h === h ? old : { w, h }));
+    });
+    ro.observe(svg);
+    return () => ro.disconnect();
+  }, [ready]);
   const geom = useMemo(() => {
-    if (!transits.length || !scale) return null;
-    const W = 900;
-    const H = 280;
-    const L = 46;
-    const R = 8;
-    const T = 6;
-    const B = 22;
+    if (!ready || !scale || !size || size.w < 10 || size.h < 10) return null;
+    const { w: W, h: H } = size;
+    const T = 4;
     const t0 = win ? win[0] : timeOf(track, 0);
     const t1 = win ? win[1] : timeOf(track, track.count - 1);
     let deepest = 0;
     for (const d of track.depth) if (d > deepest) deepest = d;
     const bottoms = transits.flatMap((x) => x.layers.map((l) => l.bottom));
     const zMax = Math.min(Math.ceil(deepest / 50) * 50, Math.max(200, Math.ceil((Math.max(0, ...bottoms) * 1.3) / 100) * 100));
-    const x = (t: number) => L + ((t - t0) / Math.max(1, t1 - t0)) * (W - L - R);
-    const y = (z: number) => T + Math.sqrt(Math.max(0, Math.min(z, zMax)) / zMax) * (H - T - B);
-    const minW = ((t1 - t0) * 2) / (W - L - R); // a column at least 2 units wide (about 30 min over 9 days)
+    const x = (t: number) => ((t - t0) / Math.max(1, t1 - t0)) * W;
+    const y = (z: number) => T + Math.sqrt(Math.max(0, Math.min(z, zMax)) / zMax) * (H - T);
+    const minW = ((t1 - t0) * 2) / W; // a column at least 2 px wide
     const css = (c: [number, number, number]) => `rgb(${c.map((v) => Math.round(v * 255)).join(",")})`;
     const columns = transits.filter((tr) => tr.tEnd + minW >= t0 && tr.tStart - minW <= t1).map((tr) => {
       const w = Math.max(tr.tEnd - tr.tStart, minW);
@@ -923,10 +1008,10 @@ function TemperatureSection({
       .filter((l) => l.t1 >= t0 && l.t0 <= t1)
       .map((l) => ({ ...l, t0: Math.max(t0, l.t0), t1: Math.min(t1, l.t1) }))
       .map((l) => ({
-      x0: x(l.t0),
-      x1: x(l.t1),
-      fill: l.light === "night" ? "rgba(129, 140, 248, 0.10)" : "rgba(129, 140, 248, 0.05)",
-    }));
+        x0: x(l.t0),
+        x1: x(l.t1),
+        fill: l.light === "night" ? "rgba(129, 140, 248, 0.10)" : "rgba(129, 140, 248, 0.05)",
+      }));
     const joins = ([0, 1] as const).flatMap((k) => {
       const pts = full.flatMap((tr) => (tr.layers[k] ? [{ t: tr.t, z: tr.layers[k].peak }] : []));
       return pts.slice(1).flatMap((b, n) => {
@@ -934,22 +1019,21 @@ function TemperatureSection({
         return b.t - a.t <= BRIDGE_S && a.z <= zMax && b.z <= zMax ? [{ k, x1: x(a.t), y1: y(a.z), x2: x(b.t), y2: y(b.z) }] : [];
       });
     });
-    // Time rules: whole days, or hours in a window under a few days (UTC; midnight labeled with its date).
-    const span = t1 - t0;
-    const tick = [3600, 3 * 3600, 6 * 3600, 12 * 3600, 86400, 2 * 86400].find((s) => span / s <= 10) ?? 7 * 86400;
-    const days: { x: number; label: string }[] = [];
-    for (let d = Math.ceil(t0 / tick) * tick; d <= t1; d += tick) {
-      const iso = new Date(d * 1000).toISOString();
-      days.push({ x: x(d), label: d % 86400 === 0 ? iso.slice(5, 10) : iso.slice(11, 16) });
-    }
-    return { W, H, L, R, T, B, zMax, x, y, columns, animal, night, joins, days, t0, t1 };
-  }, [track, transits, full, scale, win]);
-  if (!geom) return null;
-  const { W, H, L, R, T, B, zMax, x, y, columns, animal, night, joins, days, t0, t1 } = geom;
-  const xNow = x(timeOf(track, cursor));
+    // Time rules as on the other charts: UTC midnights labeled "Aug 28" (Mondays only past 12 days), labels thinned to
+    // what the width holds.
+    const fmt = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: ZONE });
+    const weekly = t1 - t0 > 12 * 86400;
+    const rules: { x: number; label: string }[] = [];
+    for (let d = Math.floor(t0 / 86400) * 86400 + 86400; d < t1; d += 86400)
+      if (!weekly || new Date(d * 1000).getUTCDay() === 1) rules.push({ x: x(d), label: fmt.format(new Date(d * 1000)) });
+    const every = Math.ceil(rules.length / Math.max(3, Math.floor((W + 44) / 64)));
+    return { W, H, T, zMax, x, y, columns, animal, night, joins, rules, every, t0, t1 };
+  }, [track, transits, full, scale, win, size, ready]);
+  if (!ready) return null;
+  const xNow = geom ? geom.x(timeOf(track, cursor)) : NaN;
   // The open pass's column (none when the pass is outside the window, or from another track's link).
-  const col = pass == null ? undefined : columns.find((c) => Math.abs(c.tr.tStart - pass) < 1);
-  const open = col ? { tr: col.tr, at: (col.x0 + col.x1) / 2 / W } : null;
+  const col = pass == null || !geom ? undefined : geom.columns.find((c) => Math.abs(c.tr.tStart - pass) < 1);
+  const open = col && geom ? { tr: col.tr, at: (col.x0 + col.x1) / 2 / (geom.W + 44) } : null;
   return (
     <figure ref={fig} data-collect-item id="chart-temperature-section" className="relative scroll-mt-4">
       <figcaption className="mb-1 flex flex-wrap items-center text-xs text-muted">
@@ -962,77 +1046,46 @@ function TemperatureSection({
         </span>
         <LinkButton anchor="chart-temperature-section" linkTo={linkTo} what="the temperature section" />
       </figcaption>
-      <svg
-        viewBox={`0 0 ${W} ${H}`}
-        className="w-full cursor-pointer"
-        role="img"
-        aria-label={title}
-        onClick={(e) => {
-          const r = e.currentTarget.getBoundingClientRect();
-          const f = ((e.clientX - r.left) / r.width) * W;
-          // The column within 6 px of the click (nearest middle when several are) opens its profile and takes the cursor.
-          const tol = (6 * W) / r.width;
-          let hit: (typeof columns)[number] | null = null;
-          for (const c of columns)
-            if (f >= c.x0 - tol && f <= c.x1 + tol && (!hit || Math.abs(f - (c.x0 + c.x1) / 2) < Math.abs(f - (hit.x0 + hit.x1) / 2))) hit = c;
-          onPass(hit ? hit.tr.tStart : null);
-          onTime(hit ? hit.tr.t : t0 + ((f - L) / (W - L - R)) * (t1 - t0));
-        }}
-      >
-        <defs>
-          <clipPath id={clip}>
-            <rect x={L} y={0} width={W - L - R} height={H} />
-          </clipPath>
-        </defs>
-        {night.map((n, k) => (
-          <rect key={`n${k}`} x={n.x0} width={Math.max(0, n.x1 - n.x0)} y={T} height={H - T - B} fill={n.fill} />
-        ))}
-        {(speedIsSI() ? SECTION_TICKS.map((z) => ({ z, label: z })) : SECTION_TICKS_FT.map((d) => ({ z: fromLength(d), label: d })))
-          .filter((t) => t.z <= zMax)
-          .map(({ z, label }) => (
-            <g key={`z${label}`}>
-              <line x1={L} x2={W - R} y1={y(z)} y2={y(z)} stroke="currentColor" strokeOpacity={0.08} />
-              <text x={L - 4} y={y(z) + 3} textAnchor="end" fontSize={9} fill="currentColor" opacity={0.6}>
+      <div ref={plot} className="plot plot-section">
+        <svg
+          viewBox={geom ? `0 0 ${geom.W} ${geom.H}` : undefined}
+          className="cursor-pointer"
+          role="img"
+          aria-label={title}
+          onClick={(e) => {
+            if (!geom) return;
+            const { W, columns, t0, t1 } = geom;
+            const r = e.currentTarget.getBoundingClientRect();
+            const f = ((e.clientX - r.left) / r.width) * W;
+            // The column within 6 px of the click (nearest middle when several are) opens its profile and takes the cursor.
+            const tol = (6 * W) / r.width;
+            let hit: (typeof columns)[number] | null = null;
+            for (const c of columns)
+              if (f >= c.x0 - tol && f <= c.x1 + tol && (!hit || Math.abs(f - (c.x0 + c.x1) / 2) < Math.abs(f - (hit.x0 + hit.x1) / 2))) hit = c;
+            onPass(hit ? hit.tr.tStart : null);
+            onTime(hit ? hit.tr.t : t0 + (f / W) * (t1 - t0));
+          }}
+        >
+          {geom && <SectionDrawing geom={geom} clip={clip} xNow={xNow} />}
+        </svg>
+        {geom && (
+          <div className="plot-labels">
+            {geom.rules.map((r, i) =>
+              i % geom.every === 0 ? (
+                <span key={r.label} className="month" style={{ left: `${(100 * r.x) / geom.W}%` }}>
+                  {r.label}
+                </span>
+              ) : null,
+            )}
+            <span className="axis" />
+            {sectionTicks(geom.zMax).map(({ z, label }) => (
+              <span key={label} className="ylab" style={{ top: `${(100 * geom.y(z)) / geom.H}%` }}>
                 {label} {unitLabels().length}
-              </text>
-            </g>
-          ))}
-        {days.map((d) => (
-          <text key={d.label} x={d.x} y={H - 6} textAnchor="middle" fontSize={9} fill="currentColor" opacity={0.6}>
-            {d.label}
-          </text>
-        ))}
-        {columns.map(({ tr, x0, x1, cells }) => (
-          <g key={tr.i0} opacity={tr.partial ? 0.6 : 1} clipPath={`url(#${clip})`}>
-            <title>
-              {`${tr.partial ? "Partial pass" : tr.dir === "down" ? "Descent" : "Ascent"} at ${utcHm(tr.tStart)} UTC` +
-                `: ${passLayersText(tr)}`}
-            </title>
-            {cells.map((c, k) => (
-              <rect key={k} x={x0} width={Math.max(1, x1 - x0)} y={c.y0} height={Math.max(0.5, c.y1 - c.y0)} fill={c.fill} />
+              </span>
             ))}
-          </g>
-        ))}
-        <polyline points={animal} fill="none" stroke="currentColor" strokeOpacity={0.35} strokeWidth={0.7} clipPath={`url(#${clip})`} />
-        {joins.map((j, n) => (
-          <line key={`j${n}`} clipPath={`url(#${clip})`} x1={j.x1} y1={j.y1} x2={j.x2} y2={j.y2} stroke={THERMO_COLORS[j.k]} strokeOpacity={0.8} strokeDasharray={j.k ? "1 3" : "4 3"} />
-        ))}
-        {columns.flatMap(({ tr }) =>
-          tr.layers.map((l, k) =>
-            l.peak > zMax ? null : (
-              <g key={`m${tr.i0}:${k}`} opacity={tr.partial ? 0.55 : 1} clipPath={`url(#${clip})`}>
-                <line x1={x(tr.t)} x2={x(tr.t)} y1={y(l.top)} y2={y(l.bottom)} stroke={THERMO_COLORS[k]} strokeWidth={1.2} strokeOpacity={0.6} />
-                {k ? (
-                  <rect x={x(tr.t) - 3} y={y(l.peak) - 3} width={6} height={6} fill="#0b1220" stroke={THERMO_COLORS[k]} strokeWidth={1} />
-                ) : (
-                  <circle cx={x(tr.t)} cy={y(l.peak)} r={3} fill={tr.partial ? "none" : "#0b1220"} stroke={THERMO_COLORS[k]} strokeWidth={1} />
-                )}
-              </g>
-            ),
-          ),
+          </div>
         )}
-        {xNow >= L && xNow <= W - R && <line x1={xNow} x2={xNow} y1={T} y2={H - B} stroke="#facc15" strokeWidth={1.2} />}
-      </svg>
+      </div>
       {open && (
         <div
           className="absolute top-6 z-10 w-80 max-w-[90%]"

@@ -2,3 +2,4 @@
 .plot { height: 150px; }
 .plot.plot-tall { height: 300px; }
 .plot svg { cursor: crosshair; }
+.plot.plot-section { height: 280px; }
