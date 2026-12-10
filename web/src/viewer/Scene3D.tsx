@@ -25,7 +25,8 @@ import { arrowLines, hoverSample, projector, sampleLines, streamlineLines } from
 import { modelSource } from "./current";
 import { nearestSample } from "./pick";
 import { holdViewForWheel } from "./wheel";
-import { nearestToCenter } from "./orbitPivot";
+import { nearestDistance, trackPivot, wheelSpeedScale } from "./orbitPivot";
+import { PivotCross } from "./pivotCross";
 
 /** Scene units are 100 m (vantagekit metersPerUnit), as in topobathykit's DEM viewer. */
 const S = 0.01;
@@ -114,6 +115,8 @@ export interface SceneView {
 
 /** A wheel event this long after the previous one starts a new zoom gesture. */
 const WHEEL_GESTURE_MS = 250;
+/** A wheel step moves the camera a fraction of its distance to the track, taken as at least this (scene units: 10 m). */
+const WHEEL_FLOOR = 0.1;
 /**
  * Chase keeps the camera's attitude within this tolerance of the animal's heading and pitch, so tail beats and small
  * course wobbles do not shake the view; beyond it, the camera catches up with this time constant (s, on screen).
@@ -434,51 +437,102 @@ export default function Scene3D({
     const ro = new ResizeObserver(resize);
     ro.observe(el);
 
-    // Wheel zoom runs toward the orbit point, slowing as it nears it and creeping once it is closer than
-    // minDistance. With the orbit point left at the middle of the track's box, zooming toward terrain or a
-    // stretch of track elsewhere slowed to a crawl far from anything. So when a zoom gesture starts, the orbit
-    // point slides along the line of sight to the depth of whatever is under the cursor; the view does not
-    // move, and the zoom then slows only as the camera nears what it is heading for. This listener captures
-    // on the container, so it runs before camera-controls handles the same event on the canvas. The slide is
-    // made at once, from the camera's present pose, never eased: see holdViewForWheel for how an eased one
-    // threw the view sideways.
-    const ray = new THREE.Raycaster();
+    // The orbit point is always a point of the drawn track (this one or a compared one) or the animal, never the
+    // terrain: the view turns about the track, and zooming slows as the camera nears it (orbitPivot.ts). The
+    // drawn lines' positions, rebuilt only when the drawn samples or the exaggeration change.
+    let linesKey: unknown[] = [];
+    let linesNow: number[][] = [];
+    const trackLines = (st: SceneState) => {
+      const shown = st.others.filter((o) => o.line.visible);
+      const key = [st.lineIdx, st.exag, ...shown.map((o) => o.idx)];
+      if (key.length !== linesKey.length || key.some((k, i) => k !== linesKey[i])) {
+        linesKey = key;
+        linesNow = [linePositions(track, st.lineIdx, st.exag), ...shown.map((o) => linePositions(o.track, o.idx, st.exag))];
+      }
+      return linesNow;
+    };
+    // What the viewer is doing with the camera: turning about the orbit point (a right-button drag) or moving the
+    // view (any other drag, the wheel, the keys); whether a button is down; and whether it is the left button, which
+    // pans the view while the orbit point is free.
+    let gesture: "turn" | "move" = "move";
+    let dragging = false;
+    let panning = false;
+
+    // Wheel zoom runs toward the cursor at the orbit point's depth. When a zoom gesture starts, the orbit point
+    // slides along the line of sight to the depth of the track point (or the animal) nearest the cursor; the view
+    // does not move. Each wheel step then moves the camera a fraction of its distance to the nearest track point
+    // or the animal, down to WHEEL_FLOOR, so the zoom slows as the camera nears the track wherever the orbit point
+    // is, and comes in close without passing it. This listener captures on the container, so it runs before
+    // camera-controls handles the same event on the canvas; the bubbling one after it restores the wheel's speed.
+    // The slide is made at once, from the camera's present pose, never eased: see holdViewForWheel for how an
+    // eased one threw the view sideways.
     let lastWheel = -Infinity;
+    let wheelSpeed: number | null = null;
     const onWheel = (e: WheelEvent) => {
-      if (e.target !== renderer.domElement) return; // a wheel over the inspector inset zooms the inset only
+      const st = state.current;
+      if (!st || e.target !== renderer.domElement || nav.mode !== "orbit") return; // a wheel over the inspector inset zooms the inset only
       const fresh = e.timeStamp - lastWheel > WHEEL_GESTURE_MS;
       lastWheel = e.timeStamp;
-      if (!fresh || nav.mode !== "orbit" || nav.pivot !== "free") return;
+      gesture = "move";
       const c = nav.controls;
-      let along: number | null = null;
-      const r = renderer.domElement.getBoundingClientRect();
-      if (r.width > 0 && r.height > 0) {
-        ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
-        const hit = ray.intersectObjects(terrain ? [marker, line, terrain] : [marker, line], true)[0];
-        if (hit) {
-          const eye = c.getPosition(new THREE.Vector3(), false);
-          const dir = c.getTarget(new THREE.Vector3(), false).sub(eye).normalize();
-          const d = hit.point.clone().sub(eye).dot(dir);
-          if (d > c.minDistance) along = d;
+      const lines = trackLines(st);
+      if (fresh && nav.pivot === "free") {
+        let along: number | null = null;
+        const r = renderer.domElement.getBoundingClientRect();
+        if (r.width > 0 && r.height > 0) {
+          const aim = { x: ((e.clientX - r.left) / r.width) * 2 - 1, y: -((e.clientY - r.top) / r.height) * 2 + 1 };
+          const p = trackPivot(camera, lines, st.marker.position, aim);
+          if (p) {
+            const eye = c.getPosition(new THREE.Vector3(), false);
+            const dir = c.getTarget(new THREE.Vector3(), false).sub(eye).normalize();
+            const d = p.sub(eye).dot(dir);
+            if (d > c.minDistance) along = d;
+          }
         }
+        holdViewForWheel(c, along);
       }
-      holdViewForWheel(c, along);
+      wheelSpeed ??= c.dollySpeed;
+      c.dollySpeed = wheelSpeed * wheelSpeedScale(nearestDistance(camera.position, lines, st.marker.position), c.distance, WHEEL_FLOOR);
+    };
+    const onWheelDone = () => {
+      if (wheelSpeed != null) nav.controls.dollySpeed = wheelSpeed;
+      wheelSpeed = null;
     };
     el.addEventListener("wheel", onWheel, { capture: true, passive: true });
+    el.addEventListener("wheel", onWheelDone, { passive: true });
 
-    // Not following, a right-button drag (the orbit) turns about the drawn track point nearest the middle of the
-    // view, on this track or a compared one, rather than wherever the orbit point was left (often on the terrain,
-    // after a wheel zoom). Only the orbit point moves (vantagekit's placePivot without centering), so the view
-    // does not jump. Like the wheel's, this listener captures on the container, before camera-controls starts
-    // the drag on the canvas. With no track point in view the orbit point stays.
-    const onOrbitStart = (e: PointerEvent) => {
+    // Not following, a right-button drag (the orbit) turns about the track point nearest the middle of the view,
+    // or the animal near it (orbitPivot.ts). Only the orbit point moves (vantagekit's placePivot without
+    // centering), so the view does not jump. Like the wheel's, this listener captures on the container, before
+    // camera-controls starts the drag on the canvas. Any other drag, a wheel zoom or a key moves the view, and the
+    // orbit point is set on the track once the camera comes to rest; while the left button pans the view, the
+    // crosshair marks the track point the view will then turn about.
+    const onGestureStart = (e: PointerEvent) => {
+      if (e.target !== renderer.domElement) return;
+      dragging = true;
+      panning = e.button === 0;
+      gesture = e.button === 2 ? "turn" : "move";
       const st = state.current;
-      if (!st || e.button !== 2 || e.target !== renderer.domElement || nav.mode !== "orbit" || nav.pivot !== "free") return;
-      const lines = [linePositions(track, st.lineIdx, st.exag), ...st.others.map((o) => linePositions(o.track, o.idx, st.exag))];
-      const p = nearestToCenter(camera, lines);
+      if (!st || gesture !== "turn" || nav.mode !== "orbit" || nav.pivot !== "free") return;
+      const p = trackPivot(camera, trackLines(st), st.marker.position);
       if (p) void nav.placePivot(p, { center: false });
     };
-    el.addEventListener("pointerdown", onOrbitStart, { capture: true });
+    const onGestureEnd = () => {
+      dragging = false;
+      panning = false;
+    };
+    const onKey = () => {
+      gesture = "move";
+    };
+    el.addEventListener("pointerdown", onGestureStart, { capture: true });
+    window.addEventListener("pointerup", onGestureEnd);
+    window.addEventListener("pointercancel", onGestureEnd);
+    el.addEventListener("keydown", onKey);
+    const cross = new PivotCross();
+    scene.add(cross.group);
+    const lastEye = new THREE.Vector3().copy(camera.position);
+    const lastLook = new THREE.Quaternion().copy(camera.quaternion);
+    let resnap = true; // set the orbit point on the track once the opening view is at rest
 
     // A zoom or drag while following the animal keeps the viewer's distance and angle for later plays (approach).
     let adjusted = false;
@@ -627,6 +681,33 @@ export default function Scene3D({
         },
       };
     }
+    // Once a frame, after the controls move the camera: puts the orbit point back on the track once the camera comes
+    // to rest, and shows the crosshair while the left button pans the view. Moving the view carries the orbit point
+    // off the track with it; the crosshair marks instead the track point the view will turn about (orbitPivot.ts:
+    // the animal near the middle of the view, or else the track point near the middle nearest the camera). When the
+    // camera rests, the orbit point moves there, the view unchanged; with no track ahead of the camera it stays.
+    const trackOrbitPoint = () => {
+      const c = nav.controls;
+      const range = camera.position.distanceTo(c.getTarget(lookAt));
+      const moved = camera.position.distanceTo(lastEye) > 1e-6 * range || 1 - Math.abs(camera.quaternion.dot(lastLook)) > 1e-12;
+      lastEye.copy(camera.position);
+      lastLook.copy(camera.quaternion);
+      const settling = moved || dragging || performance.now() - lastWheel < WHEEL_GESTURE_MS;
+      if (nav.mode !== "orbit") {
+        cross.update(camera, null, 0);
+        return;
+      }
+      const free = nav.pivot === "free";
+      if (settling && free && gesture === "move") resnap = true;
+      if (!settling && resnap && free) {
+        resnap = false;
+        gesture = "move";
+        const p = trackPivot(camera, trackLines(st), st.marker.position);
+        if (p) void nav.placePivot(p, { center: false });
+      }
+      const at = panning && free ? trackPivot(camera, trackLines(st), st.marker.position) : null;
+      cross.update(camera, at, at ? perPixel(camera.position.distanceTo(at)) : 0);
+    };
     // Full rate near an animal (detail.ts): a track's stretch around its own animal is drawn through every sample
     // once one stride of its path spans DETAIL_ON_PX there, so only tracks near enough to the camera are refined.
     // `apply` redraws the line through the new samples.
@@ -677,6 +758,7 @@ export default function Scene3D({
         if (dYaw || dPitch) void nav.controls.rotate(dYaw, dPitch, false);
       } else chaseAtt = null;
       nav.update(dt);
+      trackOrbitPoint();
       // The animal is drawn at its true length when that is at least MARKER_PX on screen, and at MARKER_PX when
       // it would be smaller, so it stays visible from kilometers away.
       st.marker.scale.setScalar(Math.max(st.trueLen, MARKER_PX * perPixel(camera.position.distanceTo(st.marker.position))));
@@ -782,7 +864,11 @@ export default function Scene3D({
       cancelAnimationFrame(st.frame);
       ro.disconnect();
       el.removeEventListener("wheel", onWheel, { capture: true });
-      el.removeEventListener("pointerdown", onOrbitStart, { capture: true });
+      el.removeEventListener("wheel", onWheelDone);
+      el.removeEventListener("pointerdown", onGestureStart, { capture: true });
+      window.removeEventListener("pointerup", onGestureEnd);
+      window.removeEventListener("pointercancel", onGestureEnd);
+      el.removeEventListener("keydown", onKey);
       el.removeEventListener("wheel", onAdjust);
       el.removeEventListener("pointerdown", onAdjust);
       el.removeEventListener("dblclick", onDblClick);
@@ -865,7 +951,7 @@ export default function Scene3D({
       }
       pos.needsUpdate = true;
       st.terrain.geometry.computeVertexNormals();
-      st.terrain.geometry.computeBoundingSphere(); // ray casts (the wheel's zoom target) test against it
+      st.terrain.geometry.computeBoundingSphere(); // frustum culling tests against it
       st.terrain.geometry.computeBoundingBox();
     }
     (st.line.geometry as LineGeometry).setPositions(linePositions(track, st.lineIdx, exaggeration));
