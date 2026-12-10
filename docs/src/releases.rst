@@ -16,7 +16,8 @@ What's new in 0.5
 The 0.5 series begins with what changed from 0.4.4 (2026-11-30) to 0.5.0 (2026-12-02). Each item names the
 release that brought it; the release sections below give every detail. Each later 0.5 release adds its highlights
 here. The code changes are on GitHub:
-`v0.4.4 to v0.5.0 <https://github.com/lhzn-io/biologger-portal/compare/v0.4.4...v0.5.0>`_.
+`v0.4.4 to v0.5.0 <https://github.com/lhzn-io/biologger-portal/compare/v0.4.4...v0.5.0>`_ and
+`v0.5.0 to v0.5.6 <https://github.com/lhzn-io/biologger-portal/compare/v0.5.0...v0.5.6>`_.
 
 **Reading a track**
 
@@ -28,8 +29,9 @@ here. The code changes are on GitHub:
 - **Thermoclines from the tag** (0.4.8). Each descent and ascent is a temperature profile; the depths where
   temperature falls fastest are drawn as upper and lower lines on the timeline and the depth chart, with each
   pass's profile (since 0.5.2, a click on its column in the temperature section) and translucent disks under the animal in the 3D view. On
-  WHOI.001_20250827 the upper layer is at 15 to 29 m and the lower at 229 to 289 m. See :doc:`viewer`
-  ("Thermoclines").
+  WHOI.001_20250827 the upper layer is at 15 to 29 m and the lower at 229 to 289 m. Since 0.5.6 each layer is
+  labeled weak, moderate or strong by its steepest fall, and a pass with no layer gives the steepest fall it
+  measured. See :doc:`viewer` ("Thermoclines").
 - **The whole deployment's temperature section** (0.5.1). A chart with every pass of the animal as a
   column of measured temperatures and each pass's thermoclines marked, so how the layers move over a
   deployment reads at a glance. Layer lines now join only passes at most 12 hours apart. See
@@ -42,14 +44,25 @@ here. The code changes are on GitHub:
   cells around the track, the 3D view draws the current as faint lines with moving marks instead of arrows.
   Lines start where the animal crosses each 25 m of depth, so a dive leaves a column of lines, each with the
   current at the moment the animal passed that depth; only those within an hour of the cursor are shown.
-  See :doc:`viewer` ("Current direction").
+  Hovering over a line gives that current and SMAST's collection and file date (0.5.5); the key shows the
+  color ramp for the seafloor under the animal (0.5.4). See :doc:`viewer` ("Current direction").
 - **The temperature colors' middle** (0.4.8). A slider puts the color ramp's middle at a chosen temperature, so
   the track splits into cooler and warmer water at a glance.
 - **The animal over the seafloor, and a north arrow** (0.4.4). Seafloor and height-above-seafloor series on the
   timeline; a compass in the 3D view.
 - **Saved moments** (0.4.7). Save the moment at the cursor, with the view and camera, a title and a note; private
   until shared with named people or everyone with access; listed on the Moments page, marked on the timeline, and
-  sent with an email button. See :doc:`viewer` ("Saved moments").
+  sent with an email button. Since 0.5.6 the Share with box suggests everyone who has signed in. See
+  :doc:`viewer` ("Saved moments", "Sharing").
+- **Display units** (0.5.5). Toggles at the top right of every page show speeds and lengths in m/s, kts or mph
+  and temperatures in degrees C or F, kept in this browser; links, moments and the guide stay metric. See
+  :doc:`viewer` ("Units").
+- **A 3D view that turns about the track** (0.5.3, reworked in 0.5.6). The orbit point is always a point of the
+  drawn track or the animal, never the seafloor; a crosshair marks it while the left button pans, and each
+  wheel step is a set fraction of the distance to the track. See :doc:`viewer` ("The orbit point").
+- **Controls and playback** (0.5.6). The Controls panel is six collapsible sections that fit over the 3D view;
+  Play, Speed and Camera sit under the view, and *−30s* (or J) moves the animal 30 seconds of track back.
+  See :doc:`viewer` ("Controls", "Playback").
 
 **How a track was made**
 
@@ -62,6 +75,7 @@ here. The code changes are on GitHub:
   were made or will be improved, shown with the cautions. WHOI.002_20260626's says that SPOT positions during the
   deployment are expected.
 - **Assumed speed** (0.4.4). A speed that never changes is labeled as assumed: the tags carry no speed sensor.
+- **References** (0.5.3). The guide cites the methods it describes, listed under :doc:`references`.
 
 **Deployments**
 
@@ -79,6 +93,35 @@ here. The code changes are on GitHub:
 - **The 3D line keeps its end after zooming in** (0.4.8).
 - **Known issue.** Seafloor depths and the 3D terrain are read up to about 1 km north or south of the track in
   the middle of a terrain crop; track positions are not affected (see 0.4.7).
+
+.. _v0.5.6:
+
+0.5.6 (2026-12-10)
+------------------
+
+- **The 3D view turns about the track.** The orbit point is always a point of the drawn track (this track or a
+  compared one) or the animal, never the seafloor: the animal when it lies within 18% of the view's height of the
+  view's middle, else the track point nearest the camera within 6% of the view's height. After a pan, a wheel zoom
+  or Reset view it moves there once the view rests. A yellow crosshair marks it while the left button pans the view.
+  Each wheel step is a set fraction of the distance to the nearest track point or the animal (at least 10 m): 2.7 m
+  at 15 m from the animal, 25 m at 160 m. See :doc:`viewer` ("The orbit point").
+- **Back 30 s.** *−30s*, left of Play, moves the animal 30 seconds of track back, playing or paused; held down it
+  repeats, and J does the same from the keyboard. See :doc:`viewer` ("Playback").
+- **Sharing with suggestions.** Share with is a row of address chips, and the box suggests everyone who has signed
+  in. A share made to another of a person's addresses, where the hub has it on record, reaches the address they
+  sign in with. The sharer's own address is left out, with a note. See :doc:`viewer` ("Sharing").
+- **Thermocline strength.** Each layer is labeled weak (below 0.2 °C/m), moderate (0.2 to 0.5) or strong, in the
+  depth chart's tooltip, the temperature section and the pass profile. A pass with no layer gives the steepest fall
+  it measured: "no lower thermocline (steepest 0.09 °C/m at 111 m)". See :doc:`viewer` ("Thermoclines").
+- **A compact Controls panel.** Six collapsible sections (Physics, View, Track color, Current, Overlays, Chart
+  click) with short labels; a setting's full description is its hover title, and a book button opens its section of
+  the guide. The panel no longer runs over the charts. Play, Speed and Camera moved to a row under the 3D view,
+  Follow is a button beside "Zoom to animal", and the physics inspector shows by default. See :doc:`viewer`
+  ("Controls").
+- **The temperature section lines up with the other charts.** It shares their time axis, so a time sits at the
+  same place as on the Depth chart above, and its text keeps its size at any window width.
+- **A two-line source in the current-line tooltip.** The collection, then "pub. 2026-02-18, as-of 2026-12-07 15:01
+  UTC", in place of one 72-character line.
 
 .. _v0.5.5:
 
