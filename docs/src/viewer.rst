@@ -65,6 +65,15 @@ view links here. *Follow*, beside it, keeps the view on the animal as the cursor
 drag to circle and use the wheel to zoom; the button is outlined while on, and the link keeps it
 (``follow=1``).
 
+**The orbit point.** The view turns about a point of the drawn track (this track or a compared one) or the
+animal, never the seafloor: the animal when it is near the middle of the view (within 18% of the view's
+height), and otherwise, of the track points within 6% of the view's height from the middle, the one nearest
+the camera, so a far stretch of track behind the middle on screen does not win over a near one beside it.
+While you pan with the left button, a yellow crosshair marks that point, and it moves along the track as the
+view slides; when the view comes to rest, the orbit point moves there, and the view does not move. Each
+wheel step moves the camera a set fraction of its distance to the nearest track point or the animal, taken
+as at least 10 m, so the zoom slows as the camera nears the track.
+
 **Controls.** The Controls button over the 3D view opens its settings in six sections: Physics, View, Track
 color, Current, Overlays and Chart click. A closed section shows its current setting; which sections are open is
 kept in this browser. Short labels carry the settings; resting the pointer on one gives its full description, and
@@ -78,8 +87,8 @@ a box). Speed is seconds of track per second of playback (1x is real time). Type
 setting applies while the track plays: Chase follows from behind and turns with the animal; Orbit
 stays on the animal at the angle you set (drag, or click the view and use A and D to turn, W and S to
 tilt, Q and E to zoom). When the view is not following the animal, a right-button drag turns the view
-about the point of the drawn track nearest the middle of the view, on this track or a compared one; the
-view does not jump when the drag starts. With no track in view it turns about the last orbit point.
+about the orbit point described above; the view does not jump when the drag starts. With no track in view
+it turns about the track point nearest the line of sight.
 
 **Ocean models here.** The link under the readout opens the "Ocean models compared" page on
 longhorizon.blue in a new tab, with NECOFS and DOPPIO side by side at the cursor's hour, at the
