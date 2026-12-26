@@ -19,6 +19,12 @@ reviewed" in the table; the box is kept in the page's link (``?unreviewed=1``). 
 them in; such a run can reach past the relief, where it is drawn over the plain background. The published viewer has only the runs shared
 there, so it shows the box only for a deployment shared without a reviewed track.
 
+The table's *Track* column names each run's variant (``pin``, ``pin_cur_necofs``). *Track variants*, under
+the table, says in one line which methods each variant on the site includes. The variant's name there, and the
+book beside a run, open its section of biologger-sim's documentation
+(`Track variants <https://biologger-sim.docs.lhzn.io/variants.html>`_). The same book is beside each run
+on the deployment and compare pages (:src:`web/src/lib/variants.ts`).
+
 .. _units:
 
 Units
@@ -143,7 +149,11 @@ sheet (:src:`web/src/viewer/methods.ts`):
 - **Heading**: from the magnetometer, tilt-compensated with the accelerometer, with one attachment
   angle (the tag's pitch and roll on the animal) fitted over the whole record; or, for a tag without
   a magnetometer, the bearing between the fixes.
-- **Speed through the water**: the assumed constant speed, or ODBA times a factor.
+- **Speed through the water**: the assumed constant speed, or ODBA times a factor, and whether pitch
+  reduces its horizontal part.
+- **Depth**: interpolated between the sensor's readings, or estimated from pitch and the readings.
+  Runs exported before biologger-sim recorded this step have no such line; their depth is
+  interpolated.
 - **Ocean current**: none, or the model whose current was added, how far it carried the animal by
   the end, and whether the sampling passes converged.
 - **Placement**: unpinned dead reckoning and how far it ends from the end fix; or, for a pinned
@@ -204,6 +214,16 @@ used for shared runs: a depth-rate check on six deployments (forward speed from 
 on steep stretches, as :cite:t:`miller2004` measured it in sperm whales) gave 0.6 to 1.0 m/s, nearly
 independent of ODBA. ODBA follows speed in most species tested, but its slope differs between animals
 and with how the tag is calibrated and placed :cite:p:`bidder2012,garde2022`.
+
+Depth between readings
+~~~~~~~~~~~~~~~~~~~~~~
+
+The depth sensor reads about once a second, in steps of up to 1 m, while pitch is measured many
+times a second. Most runs interpolate depth between the readings and average it over 5 s, so a dive
+shows in depth a few seconds after the animal noses down. The ``pin_pitch_depth`` and
+``pin_pitch_3d`` runs estimate depth from pitch as well: swim speed times the sine of pitch
+predicts depth between readings, and each reading corrects it. In ``pin_pitch_3d``, pitch also reduces the
+horizontal speed (`Track variants <https://biologger-sim.docs.lhzn.io/variants.html>`_).
 
 Pinning to the end fix
 ~~~~~~~~~~~~~~~~~~~~~~

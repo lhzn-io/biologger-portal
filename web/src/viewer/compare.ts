@@ -22,6 +22,9 @@ export interface VariantInfo {
   /** The through-water speed dead reckoning used (biologger-sim's dead_reckoning step): constant (1 m/s by
    * default) or ODBA-scaled. Constant for bundles without the step. */
   speed: "constant" | "odba_scaled";
+  /** Where pitch enters beyond the heading: the depth (biologger-sim's pitch_fused depth step), the horizontal
+   * speed (dead_reckoning's pitch_projection), both, or neither. */
+  pitch: "none" | "depth" | "horizontal" | "both";
   /** Sort key: dead reckoning before pinned, without current before with, constant before ODBA-scaled speed,
    * records before older exports. */
   order: number;
@@ -41,24 +44,44 @@ function lastStep(pipeline: PipelineStep[] | undefined, step: string): PipelineS
   return pipeline?.filter((s) => s.step === step).at(-1);
 }
 
+const PITCH_LABELS: Record<VariantInfo["pitch"], string> = {
+  none: "",
+  depth: ", depth from pitch",
+  horizontal: ", horizontal speed from pitch",
+  both: ", depth and horizontal speed from pitch",
+};
+
+/** Within one placement, current and speed: below 1, so pitch never moves a track past the next model. */
+const PITCH_ORDER: Record<VariantInfo["pitch"], number> = { none: 0, depth: 0.1, horizontal: 0.2, both: 0.3 };
+
+/** Where the run used pitch beyond the heading. A depth step that fell back records the method it used instead. */
+export function pitchUse(pipeline: PipelineStep[] | undefined): VariantInfo["pitch"] {
+  const d = lastStep(pipeline, "depth");
+  const depth = d?.method === "pitch_fused" && d.status === "applied";
+  const horizontal = lastStep(pipeline, "dead_reckoning")?.params.pitch_projection === true;
+  return depth ? (horizontal ? "both" : "depth") : horizontal ? "horizontal" : "none";
+}
+
 export function describeVariant(track: Track): VariantInfo {
   const m = track.manifest;
   const placement: Placement = m.track_model_used;
   // Placements ten apart; within one, no current first, then the models in modelRank's order.
   const base = { dead_reckoning: 0, fix_pinned: 10, fix_interpolation: 20 }[placement] ?? 30;
   if (!m.pipeline) {
-    return { label: `${placementLabel(placement)} (earlier export, no pipeline record)`, placement, current: undefined, speed: "constant", order: 100 + base };
+    return { label: `${placementLabel(placement)} (earlier export, no pipeline record)`, placement, current: undefined, speed: "constant", pitch: "none", order: 100 + base };
   }
   const speed = lastStep(m.pipeline, "dead_reckoning")?.method === "odba_scaled" ? "odba_scaled" : "constant";
+  const pitch = pitchUse(m.pipeline);
   const cc = lastStep(m.pipeline, "current_correction");
   const donor = cc && cc.status === "applied" ? (typeof cc.params.donor_used === "string" ? cc.params.donor_used : "") : null;
   const model = modelFromParams(cc?.params);
   const unsettled = currentConvergence(track)?.converged === false ? " (not converged)" : "";
   const label =
     `${placementLabel(placement)}, ${donor == null ? "no current" : `${donorName(model)} current${unsettled}`}` +
-    (speed === "odba_scaled" ? ", ODBA-scaled speed" : "");
-  const order = base + (donor == null ? 0 : 1 + modelRank(model)) + (speed === "odba_scaled" ? 5 : 0);
-  return { label, placement, current: donor, speed, order };
+    (speed === "odba_scaled" ? ", ODBA-scaled speed" : "") +
+    PITCH_LABELS[pitch];
+  const order = base + (donor == null ? 0 : 1 + modelRank(model)) + (speed === "odba_scaled" ? 5 : 0) + PITCH_ORDER[pitch];
+  return { label, placement, current: donor, speed, pitch, order };
 }
 
 export interface CurrentConvergence {
@@ -98,14 +121,20 @@ export function convergenceNote(c: CurrentConvergence | null): string {
 /**
  * Track colors from ColorBrewer's Set3 (Brewer, colorbrewer2.org), less its teal, blue and gray, which sink into
  * the pale-blue terrain or read as white. By ocean model, in modelRank's order: NECOFS salmon, DOPPIO lime,
- * HYCOM orange, then lemon for any other. Set3's pink (#fccde5), purple (#bc80bd), mint (#ccebc5) and pale
- * yellow (#ffffb3) remain for more models.
+ * HYCOM orange, then lemon for any other. Set3's pale yellow (#ffffb3) remains for one more model; its purple, mint
+ * and pink mark the pitch variants (PITCH_COLORS).
  */
 export const MODEL_COLORS = ["#fb8072", "#b3de69", "#fdb462", "#ffed6f"] as const;
 /** A track without a current correction: Set3's lavender. */
 export const NO_CURRENT_COLOR = "#bebada";
 /** The same with ODBA-scaled speed: Set3's blue. */
 export const ODBA_NO_CURRENT_COLOR = "#80b1d3";
+/** No current, with pitch in the depth, the horizontal speed or both: Set3's purple, mint and pink. */
+export const PITCH_COLORS: Record<Exclude<VariantInfo["pitch"], "none">, string> = {
+  depth: "#bc80bd",
+  horizontal: "#ccebc5",
+  both: "#fccde5",
+};
 /** Older exports, with no pipeline record: grays. */
 const OLDER_COLORS = ["#d9d9d9", "#b3b3b3", "#9a9a9a"];
 
@@ -115,7 +144,10 @@ const OLDER_COLORS = ["#d9d9d9", "#b3b3b3", "#9a9a9a"];
  */
 export function variantColor(v: VariantInfo, k = 0): string {
   if (v.current === undefined) return OLDER_COLORS[k % OLDER_COLORS.length]!;
-  if (v.current === null) return v.speed === "odba_scaled" ? ODBA_NO_CURRENT_COLOR : NO_CURRENT_COLOR;
+  if (v.current === null) {
+    if (v.speed === "odba_scaled") return ODBA_NO_CURRENT_COLOR;
+    return v.pitch === "none" ? NO_CURRENT_COLOR : PITCH_COLORS[v.pitch];
+  }
   return MODEL_COLORS[Math.min(modelRank(v.current), MODEL_COLORS.length - 1)]!;
 }
 

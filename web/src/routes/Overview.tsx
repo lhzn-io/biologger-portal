@@ -7,7 +7,9 @@ import { isPublished } from "../lib/mode";
 import { useDeployments, useTracks } from "../lib/queries";
 import { trackHref } from "../lib/runLinks";
 import { overviewArea, overviewTracks } from "../lib/shownTracks";
+import { VARIANT_DOCS, variantLabel, variantsIn } from "../lib/variants";
 import { MoonGlyph } from "../components/MoonGlyph";
+import { VariantLink } from "../components/VariantLink";
 import { loadDemFrom } from "../viewer/dem";
 import { nightPhases } from "../viewer/moon";
 
@@ -76,6 +78,7 @@ export default function Overview() {
       },
       { replace: true },
     );
+  const variants = useMemo(() => variantsIn(tracks.data ?? []), [tracks.data]);
   const colors = useMemo(() => list.map((_, k) => TRACK_COLORS[k % TRACK_COLORS.length]!), [list]);
   const hrefs = useMemo(() => list.map((t) => trackHref(tracks.data ?? [], t)), [list, tracks.data]);
   const dem = useQuery({
@@ -202,7 +205,7 @@ export default function Overview() {
                           className="text-accent hover:underline"
                           title={`${t.track.count?.toLocaleString()} samples at ${t.track.rate_hz} Hz, run ${t.track.run_id}`}
                         >
-                          {t.track.track_model}
+                          {variantLabel(t.track.run_id)}
                         </Link>
                       ) : pending ? (
                         <span className="text-muted" title="No reviewed track yet; tick the box above the table to draw its latest run">
@@ -211,6 +214,7 @@ export default function Overview() {
                       ) : (
                         <span className="text-muted">--</span>
                       )}
+                      {t && <VariantLink runId={t.track.run_id} />}
                       {t && !t.track.published && <span className="ml-1 text-xs text-muted">not reviewed</span>}
                     </td>
                     <td className="pr-3">{d.last_validation ? <Badge tone={d.last_validation}>{d.last_validation}</Badge> : "--"}</td>
@@ -220,6 +224,30 @@ export default function Overview() {
             </tbody>
           </table>
         </section>
+
+        {variants.length > 0 && (
+          <section className="rounded-lg border border-line bg-panel px-4 py-3 text-sm">
+            <h2 className="text-xs text-muted">
+              Track variants: the methods each run includes (
+              <a href={VARIANT_DOCS} className="text-accent hover:underline">
+                side by side
+              </a>
+              )
+            </h2>
+            <dl className="mt-2 grid gap-x-4 gap-y-1 sm:grid-cols-[max-content_1fr]">
+              {variants.map((v) => (
+                <div key={v.key} className="contents">
+                  <dt className="font-mono">
+                    <a href={v.href} className="text-accent hover:underline">
+                      {v.name}
+                    </a>
+                  </dt>
+                  <dd className="text-muted">{v.summary}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        )}
       </div>
     </div>
   );

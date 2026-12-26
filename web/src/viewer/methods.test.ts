@@ -77,6 +77,24 @@ describe("methods section", () => {
     expect(methodsText("D", "R", x)).toContain("Cautions:\n- The metadata sheet notes that the package moved");
   });
 
+  it("says how depth was made and where pitch was used", () => {
+    const made = (projected: boolean, ...depth: PipelineStep[]) => {
+      const pipeline = [...depth, step("dead_reckoning", "constant", { pitch_projection: projected }), step("placement", "fix_pinned")];
+      const x = describeMethods(track({ track_model_used: "fix_pinned", pipeline }));
+      return Object.fromEntries(x.steps.map((s) => [s.label, s.text]));
+    };
+    const pitch3d = made(true, step("depth", "pitch_fused", { sensor_step_m: 1.0, pitch_offset_deg_median: -1.36 }));
+    expect(pitch3d.Depth).toContain("swim speed times the sine of pitch");
+    expect(pitch3d.Depth).toContain("(sensor step 1.00 m)");
+    expect(pitch3d.Depth).toContain("median pitch offset of -1.4°");
+    expect(pitch3d["Speed through the water"]).toContain("times the cosine of its pitch");
+    const pin = made(false, step("depth", "acausal_interpolate"));
+    expect(pin.Depth).toBe("Interpolated between the depth sensor's readings, then averaged over 5 s.");
+    expect(pin["Speed through the water"]).not.toContain("cosine");
+    // Runs exported before the step was recorded say nothing about depth.
+    expect(made(false).Depth).toBeUndefined();
+  });
+
   it("flags a late start and an ODBA-scaled speed (WHOI.002_20260626)", () => {
     const tr = track({
       t0: 1782691200,

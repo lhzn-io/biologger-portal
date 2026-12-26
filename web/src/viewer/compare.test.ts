@@ -67,6 +67,28 @@ describe("track comparison", () => {
     expect([dr, drCur].every(variantDashed) && ![pin, pinCur, old].some(variantDashed)).toBe(true);
   });
 
+  it("tells the pitch variants from pin by label, color and order", () => {
+    const pinned = (projected: boolean, depth: string, status: PipelineStep["status"] = "applied") =>
+      describeVariant(track(3, { model: "fix_pinned", pipeline: [
+        { ...step("depth", depth), status },
+        step("dead_reckoning", "constant", { pitch_projection: projected }),
+        step("placement", "fix_pinned"),
+      ] }));
+    const pin = pinned(false, "acausal_interpolate");
+    const pitchDepth = pinned(false, "pitch_fused");
+    const horizontal = pinned(true, "acausal_interpolate");
+    const pitch3d = pinned(true, "pitch_fused");
+    const all = [pin, pitchDepth, horizontal, pitch3d];
+    expect(all.map((v) => v.pitch)).toEqual(["none", "depth", "horizontal", "both"]);
+    expect(pin.label).toBe("Pinned to the end fix, no current");
+    expect(pitchDepth.label).toBe("Pinned to the end fix, no current, depth from pitch");
+    expect(pitch3d.label).toBe("Pinned to the end fix, no current, depth and horizontal speed from pitch");
+    expect(new Set(all.map((v) => variantColor(v))).size).toBe(4);
+    expect(MODEL_COLORS.some((c) => all.some((v) => variantColor(v) === c))).toBe(false);
+    const necofs = describeVariant(track(3, { model: "fix_pinned", pipeline: [CURRENT, step("placement", "fix_pinned")] }));
+    expect([necofs, pitch3d, pin, horizontal, pitchDepth].sort((a, b) => a.order - b.order)).toEqual([...all, necofs]);
+  });
+
   it("gives each model its own color", () => {
     const pinned = (donor: string) =>
       describeVariant(track(3, { model: "fix_pinned", pipeline: [step("current_correction", "forcingkit", { donor_used: donor }), step("placement", "fix_pinned")] }));
