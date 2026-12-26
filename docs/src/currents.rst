@@ -118,8 +118,9 @@ all tracks are. Click a row to put the animal on that track.
    * - Column
      - Meaning
    * - Track
-     - Its label from the pipeline record (placement, and current model if any), its color,
-       and its run ID, linked to the track page
+     - Its label from the pipeline record (placement, current model if any, and where pitch was
+       used), its color, its run ID, linked to the track page, and a book linked to the variant's
+       methods in biologger-sim's documentation
    * - Current
      - The ocean model, and the share of the record where it had no value
    * - Current drift at end
@@ -143,7 +144,8 @@ its own color, with an outlined dot at the same moment, so the gap between recon
 as they play. A track's color is the ocean model that moved it, and its line style is how it was
 placed, so one model's tracks share a color and two models never do:
 
-- No current: lavender.
+- No current: lavender. With depth from pitch (``pin_pitch_depth``): purple. With horizontal speed
+  from pitch too (``pin_pitch_3d``): pink; that alone: mint.
 - NECOFS: salmon. DOPPIO: lime. HYCOM: orange. Any other model: lemon.
 - Dead-reckoned tracks are dashed (in the 3D view, the distance chart and the legends); pinned
   and fix-to-fix tracks are solid.

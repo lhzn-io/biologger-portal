@@ -13,6 +13,7 @@ import { lacksMagnetometer } from "../lib/magnetometer";
 import { isPublished } from "../lib/mode";
 import { useDeployment, useMe } from "../lib/queries";
 import { trackHref } from "../lib/runLinks";
+import { VariantLink } from "../components/VariantLink";
 import type { DeploymentDetail } from "../lib/types";
 import { QueueRunButton } from "./SimSetup";
 
@@ -134,6 +135,7 @@ function Tracks({ data, editor }: { data: DeploymentDetail; editor: boolean }) {
                   <Link to={trackHref(data.tracks, t)} className="text-accent hover:underline">
                     {t.run_id}
                   </Link>
+                  <VariantLink runId={t.run_id} />
                   {t.published ? <span className="ml-2"><Badge tone="passed">reviewed</Badge></span> : null}
                   {!t.published && t.shared && !isPublished() ? (
                     <span className="ml-2" title="Published on the viewer beside the reviewed run, for comparison">

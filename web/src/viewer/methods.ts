@@ -23,6 +23,7 @@ export const GUIDE = {
   methods: "viewer.html#how-this-track-was-made",
   heading: "viewer.html#heading-and-package-moves",
   speed: "viewer.html#speed-through-the-water",
+  depth: "viewer.html#depth-between-readings",
   pinning: "viewer.html#pinning-to-the-end-fix",
   timing: "viewer.html#release-and-end-fix-timing",
   current: "currents.html#how-the-current-enters-a-track",
@@ -121,6 +122,23 @@ function headingText(track: Track): string {
         `is fitted separately for each of its ${mounts.length} mounts (${each}).`;
 }
 
+/** How depth was made between the sensor's readings, or null for a run exported before the step was recorded. */
+function depthText(pipeline: PipelineStep[] | undefined): string | null {
+  const d = lastStep(pipeline, "depth");
+  if (!d) return null;
+  if (d.method === "pitch_fused" && d.status === "applied") {
+    const step = num(d.params.sensor_step_m);
+    const offset = num(d.params.pitch_offset_deg_median);
+    return (
+      "Estimated from the animal's pitch and the depth sensor: swim speed times the sine of pitch predicts depth " +
+      `between readings, and each reading corrects it${step != null ? ` (sensor step ${step.toFixed(2)} m)` : ""}.` +
+      (offset != null ? ` The fit found a median pitch offset of ${deg(offset)}.` : "")
+    );
+  }
+  if (d.method === "acausal_interpolate") return "Interpolated between the depth sensor's readings, then averaged over 5 s.";
+  return `${d.method} (${d.status}).`;
+}
+
 export function describeMethods(track: Track, fields: Record<string, string> = {}): Methods {
   const m = track.manifest;
   const steps: MethodLine[] = [];
@@ -179,8 +197,14 @@ export function describeMethods(track: Track, fields: Record<string, string> = {
       speedMS = num(dr.params.constant_speed_m_s) ?? 1;
       text = `A constant ${speedMS} m/s, assumed (the tag does not measure speed).`;
     }
+    if (dr?.params.pitch_projection === true) {
+      text += " Horizontally, the animal moves at this speed times the cosine of its pitch, so steep dives cover less ground.";
+    }
     steps.push({ label: "Speed through the water", text, guide: GUIDE.speed });
   }
+
+  const depth = depthText(m.pipeline);
+  if (depth) steps.push({ label: "Depth", text: depth, guide: GUIDE.depth });
 
   const cc = lastStep(m.pipeline, "current_correction");
   if (m.pipeline && placement !== "fix_interpolation") {

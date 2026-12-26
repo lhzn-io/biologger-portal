@@ -12,6 +12,7 @@ import { useDeployment } from "../lib/queries";
 import { isNotFound } from "../lib/api";
 import NotFound from "./NotFound";
 import { trackHref } from "../lib/runLinks";
+import { VariantLink } from "../components/VariantLink";
 import type { TrackRow } from "../lib/types";
 import { Chart, type ChartSeries } from "../viewer/Charts";
 import {
@@ -268,7 +269,7 @@ export default function ComparePage() {
         <p className="text-sm text-muted">
           {recorded} {recorded === 1 ? "reconstruction" : "reconstructions"} of the same tag data
           {variants.length > recorded && `, plus ${variants.length - recorded} earlier ${variants.length - recorded === 1 ? "export" : "exports"} (hidden until ticked)`}
-          ; only the fixes are measured. Color is the ocean model
+          ; only the fixes are measured. Color is the ocean model, or how pitch was used
           {deadReckoned > 0 && "; dead reckoning is dashed, and hidden until ticked"}. Click a row to follow a track. <GuideLink to="currents.html#comparing-reconstructions" />
         </p>
       </header>
@@ -326,6 +327,7 @@ export default function ComparePage() {
                       >
                         {v.row.run_id}
                       </Link>
+                      <VariantLink runId={v.row.run_id} />
                     </td>
                     <td className="pr-4" title={s.unsettled || undefined}>
                       {s.current ? `${s.current.donor}, ${pct(s.current.missingShare)} no value` : v.info.current === undefined ? "--" : "none"}
