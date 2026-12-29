@@ -103,6 +103,15 @@ export const STRIP_SERIES: StripSeries[] = [
     note: "Water temperature from the tag's external sensor",
     values: (t) => t.temperature,
   },
+  {
+    key: "light",
+    label: "light level",
+    unit: "",
+    color: "#fde047",
+    digits: 0,
+    note: "Light level as the number the tag logged: daylight, moonlight, bioluminescence or a camera light",
+    values: (t) => t.light,
+  },
   ...([0, 1] as const).map(
     (k): StripSeries => ({
       key: k ? "thermo_lower" : "thermo_upper",
@@ -198,6 +207,27 @@ export function envelope(values: ArrayLike<number>, width: number): { lo: Float3
     if (v > max) max = v;
   }
   return { lo, hi, min, max };
+}
+
+/**
+ * The lowest and highest finite value from each index up to the next (`end` closes the last), so a brief flash
+ * between two drawn points still shows; NaN where a step has no value.
+ */
+export function stepExtremes(values: ArrayLike<number>, idx: number[], end: number): { lo: number[]; hi: number[] } {
+  const lo: number[] = [];
+  const hi: number[] = [];
+  idx.forEach((i, k) => {
+    let a = Infinity;
+    let b = -Infinity;
+    for (let j = i; j < Math.max(i + 1, idx[k + 1] ?? end); j++) {
+      const v = values[j]!;
+      if (v < a) a = v;
+      if (v > b) b = v;
+    }
+    lo.push(a <= b ? a : NaN);
+    hi.push(a <= b ? b : NaN);
+  });
+  return { lo, hi };
 }
 
 /**

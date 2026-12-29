@@ -14,7 +14,7 @@ import { timeArrows } from "./currentArrows";
 import { elevationAt, type Dem } from "./dem";
 import { postureByDepth, quantile, UPRIGHT_DEG, wrap180, type SideStats } from "./posture";
 import { analyzeRoll, PITCH_LIMIT_DEG, STEP_AMBIGUOUS_DEG } from "./roll";
-import { LIGHT_SHADE, lightSpans, moonlitShade, moonlitSpans } from "./strip";
+import { LIGHT_SHADE, lightSpans, moonlitShade, moonlitSpans, stepExtremes } from "./strip";
 import { temperatureColor, temperatureScale } from "./temperature";
 import { BIN_M, BRIDGE_S, DIP_M, THERMO_COLORS, layerDepths, layerSources, layerVerdict, strengthOf, thermoclines, type Transit } from "./thermocline";
 import { indexAt, strideIndices, timeOf, type Track } from "./track";
@@ -337,6 +337,8 @@ function postureSeries(track: Track, idx: number[], xs: number[]): ChartSeries {
 
 const CURRENT_SPEED = "#22c55e";
 const CURRENT_UP = "#2dd4bf";
+const LIGHT_COLOR = "#eab308";
+const LIGHT_LOW_COLOR = "#a16207";
 const CURRENT_EAST = "#f59e0b";
 const CURRENT_NORTH = "#60a5fa";
 
@@ -498,17 +500,18 @@ function chartSeries(track: Track, dem: Dem | null, win: [number, number] | null
   const odba: ChartSeries[] = track.odba
     ? [{ id: "odba", title: `ODBA (${track.units.odba || unit})`, unit: "", xs, lines: [{ ys: pick(track.odba), color: "#a78bfa", label: "ODBA" }] }]
     : [];
+  const light = lightSeries(track, idx, i1 + 1, xs);
   const current = currentSeries(track, idx, xs, u);
   const vertical = verticalCurrentSeries(track, idx, xs, u);
   // Nautical twilight and night behind every chart, as on the studio timeline but fainter (the charts are read for
   // their lines); a chart's own spans draw over them.
-  const light: Span[] = lightSpans(track).map((l) => ({
+  const sky: Span[] = lightSpans(track).map((l) => ({
     x0: l.t0,
     x1: l.t1,
     fill: l.light === "night" ? "rgba(129, 140, 248, 0.08)" : "rgba(129, 140, 248, 0.035)",
     title: LIGHT_SHADE[l.light].title,
   }));
-  for (const m of moonlitSpans(track)) light.push({ x0: m.t0, x1: m.t1, ...moonlitShade(m.lit, true) });
+  for (const m of moonlitSpans(track)) sky.push({ x0: m.t0, x1: m.t1, ...moonlitShade(m.lit, true) });
   const all: ChartSeries[] = [
     { id: "depth", title: `Depth (${lu}, below the surface; square-root axis)`, unit: lu, xs, lines: depthLines, yTicks: depthTicks, unroot },
     ...(track.temperature
@@ -524,6 +527,7 @@ function chartSeries(track: Track, dem: Dem | null, win: [number, number] | null
           },
         ]
       : []),
+    ...(light ? [light] : []),
     { id: "vedba", title: `VeDBA (${unit})`, unit: "", xs, lines: [{ ys: pick(track.vedba), color: "#3b9cff", label: "VeDBA" }] },
     ...odba,
     { id: "pitch", title: "Pitch (degrees)", unit: "deg", xs, lines: [{ ys: pick(track.pitch), color: "#34d399", label: "Pitch" }] },
@@ -536,7 +540,34 @@ function chartSeries(track: Track, dem: Dem | null, win: [number, number] | null
   const a = xs[0] ?? 0;
   const b = xs[xs.length - 1] ?? 0;
   const cut = (sp: Span[]) => sp.flatMap((x) => (x.x1 < a || x.x0 > b ? [] : [{ ...x, x0: Math.max(a, x.x0), x1: Math.min(b, x.x1) }]));
-  return all.map((s) => ({ ...s, spans: cut([...light, ...(s.spans ?? [])]) }));
+  return all.map((s) => ({ ...s, spans: cut([...sky, ...(s.spans ?? [])]) }));
+}
+
+/**
+ * The tag's light readings. The other charts draw evenly spaced samples; here each drawn step gives its highest and
+ * lowest reading, because a flash lasts a second or two and would fall between samples on a track of days.
+ */
+function lightSeries(track: Track, idx: number[], end: number, xs: number[]): ChartSeries | null {
+  if (!track.light) return null;
+  const { lo, hi } = stepExtremes(track.light, idx, end);
+  const fmt = (v: number) => v.toFixed(0);
+  const every = idx.length === end - idx[0]!;
+  return {
+    id: "light",
+    title: "Light level (tag units, relative)",
+    unit: "",
+    xs,
+    lines: every
+      ? [{ ys: hi, color: LIGHT_COLOR, label: "Light", fmt }]
+      : [
+          { ys: lo, color: LIGHT_LOW_COLOR, label: "Lowest in the step", fmt },
+          { ys: hi, color: LIGHT_COLOR, label: "Highest in the step", fmt },
+        ],
+    caption:
+      "Light as the number the tag logged, not converted to lux and not interpolated. Levels from different tag " +
+      "models cannot be compared. Rises at night can be bioluminescence, moonlight or a light on the camera.",
+    doc: "viewer.html#light-level",
+  };
 }
 
 /**

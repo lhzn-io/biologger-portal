@@ -136,7 +136,8 @@ m/s unless the export set another), which the strip labels *assumed speed*
 **Water temperature and the moon.** Where a track carries the water temperature, it is in the
 readout, the hover readout, a chart under the depth chart, the studio timeline and the track colors;
 the moon's phase and elevation are in the readout and hover, and moonlit nights are tinted on the
-timeline and the charts. How both are made is under `Water temperature`_ and `Moonlight`_ below.
+timeline and the charts. How both are made is under `Water temperature`_ and `Moonlight`_ below. Where a
+track carries light, the level is in the readout, a chart and the timeline (see `Light level`_).
 
 How this track was made
 -----------------------
@@ -440,6 +441,43 @@ dive or climb the reading lags the depth: through a thermocline it reads warm fo
 down and cool on the way up. Compare the descent and ascent through the same layer before reading a
 step as a feature of the water. The interpolation draws a straight line between readings, which is
 fine at one reading a second; it cannot show structure between readings logged further apart.
+
+Light level
+-----------
+
+Some tags carry a light sensor, such as the Wildlife Computers and Lotek depth recorders. Their tracks show the *Light level* chart above VeDBA, a *light level* series on the
+timeline, and the value in the readout.
+
+**Units.** The level is the number the tag logged, with no conversion to lux or W/cm\ :sup:`2`. A higher
+number is more light.
+
+- *Wildlife Computers tags* use a logarithmic scale. Published conversions for two other models, the Mk9
+  (`trawllight <https://github.com/sean-rohan-NOAA/trawllight>`_) and SPLASH
+  (`PANGAEA parameter 78002 <https://epic.awi.de/28693/1/Bor2008z.pdf>`_), make 20 units a tenfold change in
+  light. A rise from 50 to 100 is then about 300 times more light, not twice as much.
+- *Lotek tags*: the scale has not been confirmed.
+
+Levels from different tag models cannot be compared.
+
+**Resampling.** The tags log light every 0.5 to 1.04 s, and the track holds one sample per second.
+biologger-sim gives each sample the reading nearest in time (the ``light_level`` column) and leaves it blank
+when no reading lies within 2 s. Light is not interpolated, unlike depth and temperature: a flash changes
+the reading at once, and interpolation would add levels that the tag never logged.
+
+**Drawing.** The chart draws at most about 3000 steps. In a long time window each step covers many samples, and the
+chart draws two lines: the highest and the lowest sample in each step. The timeline fills the band between
+the highest and lowest sample in each pixel column. A flash in the track therefore shows at any zoom. When
+the window is short enough to draw every sample, the chart has one line. The readout gives the sample at the cursor.
+
+**Rises at night.** The sensor does not record the source of the light:
+
+- *A light on the camera.* The level jumps when the light comes on and stays high or flickers at every depth.
+  Check the deployment's notes for a camera.
+- *Moonlight or twilight.* Both fade with depth. Compare the level with the shading behind the chart.
+- *Bioluminescence.* It can be brief and occur at any depth. A rise alone does not prove it.
+
+**Limits.** A flash that falls between two readings, or in a reading that is not nearest to any sample, is
+missing from the track.
 
 Thermoclines
 ------------

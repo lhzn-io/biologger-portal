@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { solarElevation } from "./posture";
-import { availableSeries, crossing, envelope, indexAtFraction, isConstant, lightAt, lightSpans, sharedRanges, STRIP_SERIES } from "./strip";
+import { availableSeries, crossing, envelope, indexAtFraction, isConstant, lightAt, lightSpans, sharedRanges, stepExtremes, STRIP_SERIES } from "./strip";
 import type { Track } from "./track";
 
 describe("studio strip", () => {
@@ -9,6 +9,19 @@ describe("studio strip", () => {
     expect([...lo]).toEqual([1, 3, 2, NaN]);
     expect([...hi]).toEqual([5, 3, 8, NaN]);
     expect([min, max]).toEqual([1, 8]);
+  });
+
+  it("keeps a flash that falls between two drawn points", () => {
+    const light = [50, 50, 95, 50, NaN, NaN, 51, 52];
+    expect(stepExtremes(light, [0, 4, 6], 8)).toEqual({ lo: [50, NaN, 51], hi: [95, NaN, 52] });
+    // Every sample drawn: the two lines are the samples themselves.
+    expect(stepExtremes(light, [2, 3], 4)).toEqual({ lo: [95, 50], hi: [95, 50] });
+  });
+
+  it("offers light only for bundles that have it", () => {
+    const base = { depth: [], pitch: [], roll: [], vedba: [], odba: null, speed: null, current: null, accel: null } as unknown as Track;
+    expect(availableSeries({ ...base, light: null }).map((s) => s.key)).not.toContain("light");
+    expect(availableSeries({ ...base, light: new Float32Array(1) }).map((s) => s.key)).toContain("light");
   });
 
   it("offers ODBA only for bundles that have it", () => {

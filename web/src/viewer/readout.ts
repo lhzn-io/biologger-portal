@@ -15,6 +15,8 @@ export interface Readout {
   moon: { lit_pct: number; elevation_deg: number; up: boolean; waxing: boolean } | null;
   /** Water temperature (degrees C); null when the bundle has none. */
   temperature_c: number | null;
+  /** Light level as the number the tag logged; null when the bundle has none, NaN where no reading was near. */
+  light: number | null;
   seafloor_depth_m: number | null;
   above_seafloor_m: number | null;
   heading_deg: number;
@@ -44,6 +46,7 @@ export function readoutAt(track: Track, dem: Dem | null, i: number): Readout {
     east_m: track.east[i]!,
     depth_m: depth,
     temperature_c: track.temperature ? track.temperature[i]! : null,
+    light: track.light ? track.light[i]! : null,
     moon: moonAt(lat, lon, timeOf(track, i)),
     seafloor_depth_m: floor,
     above_seafloor_m: floor == null ? null : floor - depth,
