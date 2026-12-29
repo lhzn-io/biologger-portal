@@ -135,6 +135,9 @@ export interface Track {
   /** Water temperature from the tag's external sensor (degrees C), interpolated between logged values by the
    * exporter; null in bundles exported before biologger-sim wrote a "temperature_c" column. */
   temperature: Float32Array | null;
+  /** Light level as the number the tag logged, not converted: the reading nearest each sample, never
+   * interpolated (NaN where none was near); null without a "light_level" column. */
+  light: Float32Array | null;
   /** Static (low-passed gravity) and dynamic (total minus static) acceleration, in m/s^2 (converted from g where the
    * run reports g), at sample time; null in bundles without them. */
   accel: TrackAccel | null;
@@ -266,6 +269,7 @@ export function parseTrack(manifest: TrackManifest, source: ArrayBuffer | ArrayB
     current,
     speed: optional("speed_m_s"),
     temperature: optional("temperature_c"),
+    light: optional("light_level"),
     accel: readAccel(optional, Object.fromEntries(manifest.columns.map((c) => [c.name, c.unit ?? ""]))),
     lat,
     lon,

@@ -23,6 +23,7 @@ function track(roll: number[], extra: Partial<Track> = {}): Track {
     current: null,
     speed: null,
     temperature: null,
+    light: null,
     accel: null,
     lat: new Float64Array(n),
     lon: new Float64Array(n),

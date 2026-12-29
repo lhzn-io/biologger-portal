@@ -463,6 +463,7 @@ export default function TrackPage() {
           {/* One style throughout: whole meters (feet) and degrees, speeds to 0.01, m/s^2 to 0.1 (g to 0.01), as the inspector. */}
           <Item label="Depth" value={lengthText(r.depth_m)} />
           {r.temperature_c != null && <Item label="Water temperature" value={tempText(r.temperature_c)} />}
+          {r.light != null && <Item label="Light level (tag units)" value={fmt(r.light, 0)} />}
           {hasThermocline && (
             <Item
               label="Thermoclines (from the tag)"
