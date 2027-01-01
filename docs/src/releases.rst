@@ -28,10 +28,9 @@ here. The code changes are on GitHub:
   color. See :doc:`viewer` ("Water temperature").
 - **Thermoclines from the tag** (0.4.8). Each descent and ascent is a temperature profile; the depths where
   temperature falls fastest are drawn as upper and lower lines on the timeline and the depth chart, with each
-  pass's profile (since 0.5.2, a click on its column in the temperature section) and translucent disks under the animal in the 3D view. On
-  WHOI.001_20250827 the upper layer is at 15 to 29 m and the lower at 229 to 289 m. Since 0.5.6 each layer is
-  labeled weak, moderate or strong by its steepest fall, and a pass with no layer gives the steepest fall it
-  measured. See :doc:`viewer` ("Thermoclines").
+  pass's profile (since 0.5.2, a click on its column in the temperature section) and translucent disks under the
+  animal in the 3D view. Since 0.5.6 each layer is labeled weak, moderate or strong by its steepest fall, and a
+  pass with no layer gives the steepest fall it measured. See :doc:`viewer` ("Thermoclines").
 - **The whole deployment's temperature section** (0.5.1). A chart with every pass of the animal as a
   column of measured temperatures and each pass's thermoclines marked, so how the layers move over a
   deployment reads at a glance. Layer lines now join only passes at most 12 hours apart. See
@@ -72,16 +71,14 @@ here. The code changes are on GitHub:
   late, an end fix well after the record, a package move the run does not handle. Each links to the guide's account
   of its method. See :doc:`viewer` ("How this track was made").
 - **A methods note per deployment** (0.4.8; easier to edit in 0.4.9). The team's note on how a deployment's tracks
-  were made or will be improved, shown with the cautions. WHOI.002_20260626's says that SPOT positions during the
-  deployment are expected.
+  were made or will be improved, shown with the cautions.
 - **Assumed speed** (0.4.4). A speed that never changes is labeled as assumed: the tags carry no speed sensor.
 - **References** (0.5.3). The guide cites the methods it describes, listed under :doc:`references`.
 
 **Deployments**
 
-- **Two summer 2026 swordfish** (0.4.5), WHOI.002_20260626 and WHOI.001_20260728, not yet reviewed. WHOI.002's
-  record is split where its package moved on 2026-07-03, each part with its own attachment angles (0.4.7); its
-  record starts 57 h after release. WHOI.001_20260728's two package moves are not yet handled.
+- **Two new deployments** (0.4.5), not yet reviewed.
+- **Records split at a package move** (0.4.7). Each part of the record has its own attachment angles.
 - **The overview shows reviewed tracks** (0.4.5), over the seafloor relief, with runs not yet reviewed drawn faint.
 
 **Reliability**
@@ -167,9 +164,8 @@ here. The code changes are on GitHub:
   (``anim=0``). Runs without the model's cells keep the arrows. The 8 NECOFS runs on the hub carry them.
 - **Lines at the track's depth crossings.** A line starts wherever the animal crosses a multiple of 25 m of
   depth, going down or up, and once an hour where it crosses none. A dive therefore leaves a column of lines,
-  one per 25 m, each with the model's current when the animal passed that depth; on RED001_20220812's last
-  ascent, from about 550 m at 11:13 UTC, the column shows the flow turning and slowing with depth. Only the
-  lines within an hour of the cursor are drawn, and they follow it as the track plays.
+  one per 25 m, each with the model's current when the animal passed that depth. Only the lines within an hour
+  of the cursor are drawn, and they follow it as the track plays.
 - **Orbit about the track.** When the view is not following the animal, a right-button drag turns about the
   drawn track point nearest the middle of the view, on this track or a compared one, instead of a point on the
   terrain left by the last zoom. The view does not jump when the drag starts.
@@ -184,8 +180,7 @@ here. The code changes are on GitHub:
 
 - **Depth chart on a square-root axis.** The upper 100 m, where the thermoclines are, now has room
   above a seafloor kilometers down; rules at 0, 25, 100, 250, 500 m and on to the seafloor. On
-  WHOI.001_20260728 the upper layer's 13 to 33 m changes from pass to pass were under a pixel on the
-  linear axis.
+  the linear axis, changes in the upper layer from pass to pass could be under a pixel.
 - **Thermocline colors.** Upper layer cyan and lower fuchsia on the timeline, the depth chart, the
   temperature profile and the temperature section (light gray before, close to the seafloor line).
   The 3D disks stay gray.
@@ -215,8 +210,7 @@ here. The code changes are on GitHub:
 - **Temperature section.** Under the temperature profile, a new chart shows the whole deployment:
   each pass of the animal through the water as a column colored by the temperatures it measured,
   over only the depths it sampled, with each pass's upper and lower thermocline and its band, the
-  animal's depth and the night shading. A click moves the cursor. On WHOI.001_20260728 it shows the
-  upper layer between 13 and 33 m over 8.7 days and the animal at 10 to 25 m each night.
+  animal's depth and the night shading. A click moves the cursor.
 - **Partial passes.** Excursions from 15 m to 40 m and back now give an estimate of the upper layer's
   top part, drawn fainter on the section chart and not joined into the layer lines.
 - **Layer lines join passes at most 12 hours apart** (24 before), so a dusk ascent and the next dawn
@@ -249,8 +243,7 @@ here. The code changes are on GitHub:
   fastest with depth, from the animal's own descents and ascents (each one a temperature profile, like a
   CTD cast): dashed upper and lower thermocline lines on the studio timeline and the depth chart, a
   readout line, a *Temperature profile* chart for the pass nearest the cursor, and, under Controls,
-  translucent disks 1 km across under the animal in the 3D view. On WHOI.001_20250827 the upper layer
-  is at 15 to 29 m and the lower at 229 to 289 m. Nothing is fit to a model; the guide's
+  translucent disks 1 km across under the animal in the 3D view. Nothing is fit to a model; the guide's
   `Thermoclines <viewer.html#thermoclines>`_ section gives the method, its thresholds and its limits.
 - **The temperature colors' middle.** With the track colored by water temperature, *Set the middle*
   puts the color ramp's middle, where teal turns to yellow, at a chosen temperature, so the track splits
@@ -259,25 +252,19 @@ here. The code changes are on GitHub:
 - **The 3D track no longer loses its end when zooming in.** Close to the animal, the 3D view draws the
   half hour around the cursor through every sample. When a track had first been drawn from farther out,
   the extra points pushed the end of the line past the count the view drew first, and the last part of
-  the track was not drawn: on WHOI.002_20260626's pinned track, about 40 hours after a cursor on July 3.
-  A reload sometimes hid it. The line is now drawn whole at every distance.
+  the track was not drawn. A reload sometimes hid it. The line is now drawn whole at every distance.
 - **A late record start, explained.** When the tag's record starts well after the release fix, the
   caution now says how the run handles the unrecorded time: dead reckoning starts from the release
   position as if the animal had stayed there, with how far it could have gone at the assumed speed, and
   pinning folds that movement into its turn and scale. A large pinning turn on such a run notes that part
-  of it may come from the late start. On WHOI.002_20260626 the record starts 57 h after release; at 1 m/s
-  the animal could have gone up to 206 km in that time. The guide's "Release and end-fix timing" says the
-  same.
+  of it may come from the late start. The guide's "Release and end-fix timing" says the same.
 - **Package moves the run does not handle.** When the metadata sheet's notes say the package moved on
   the animal and the run fits one attachment angle to the whole record, a caution now says so first:
   the headings after each move are off by the change, and pinning's single turn and scale cannot undo
-  an error that starts partway through. WHOI.001_20260728's pinned track (two moves noted; turned 164
-  degrees, scaled by 0.60) shows it; a run split at the moves is not yet exported.
+  an error that starts partway through.
 - **A methods note per deployment.** A new deployment field, ``methods_note``, holds the team's note on
   how the deployment's tracks were made or will be improved; its track pages show it with the cautions.
-  It is edited on the hub's deployment page and audited like the other fields. WHOI.002_20260626's says
-  that positions from its SPOT satellite tag during the deployment are expected, to tie dead reckoning
-  and pinning to more than the release and end fixes.
+  It is edited on the hub's deployment page and audited like the other fields.
 
 .. _v0.4.7:
 
@@ -295,18 +282,17 @@ here. The code changes are on GitHub:
   of its method (new sections: heading and package moves, speed through the water, pinning to the end
   fix, release and end-fix timing). For a run whose package moved on the animal, the heading step lists
   each mount with its start time and angles.
-- **WHOI.002_20260626** shows its two-mount runs: the record is split where the package moved on
-  2026-07-03 and each mount is fitted on its own (biologger-sim c8a2604). Its pinned track still has
-  to be turned 180 degrees to reach the end fix, which its cautions say. Not yet reviewed.
+- **Runs split at a package move.** Where the package moved on the animal, the record can be split at the move
+  and each mount fitted on its own (biologger-sim c8a2604).
 - **Safer updates.** While a new version spreads, a browser could be sent the start page in place of
   one of its script files and keep it, leaving blank pages. Such a request now gets a not-found that
   is never cached, and a page whose script fails to load reloads once.
 - **Known issue: seafloor placement.** The viewer reads each seafloor crop as if its rows were evenly
   spaced in latitude; they are evenly spaced in Web Mercator. Seafloor depths, the height above the
   seafloor and the 3D terrain are therefore read up to about 1 km north or south of the track position
-  in the middle of a crop (774 m for WHOI.002's pinned track), and correctly at its north and south
-  edges. Over flat bottom the effect is small; over a canyon wall it is not. Track positions are not
-  affected. Every version so far has this; the fix is planned for the next release.
+  in the middle of a crop, and correctly at its north and south edges. Over flat bottom the effect is small;
+  over a canyon wall it is not. Track positions are not affected. Every version so far has this; the fix is
+  planned for the next release.
 
 .. _v0.4.6:
 
@@ -320,7 +306,7 @@ here. The code changes are on GitHub:
   stretched or shrunk by a factor of 2 or more; an unfitted ODBA speed factor; an unconverged
   current; a record that starts after release; an end position fixed well after the record ends.
   See :doc:`viewer` ("How this track was made").
-- **WHOI.002_20260626** shows its constant-speed runs again.
+- **Constant-speed runs** are shown again for one deployment.
 
 .. _v0.4.5:
 
@@ -337,11 +323,7 @@ here. The code changes are on GitHub:
   link to a run whose name is gone opens the deployment's reviewed track (else a shared run, else the
   latest) with a note naming the linked run. An address that matches nothing shows a page that says
   so, with links to the overview and the deployments.
-- **Two new deployments, not yet reviewed.** WHOI.002_20260626 and WHOI.001_20260728 (swordfish,
-  summer 2026). WHOI.002's accelerometer started 57 hours after release, so its track begins at the
-  release position 57 hours late and the pinned track stretches to make up the distance.
-  WHOI.001_20260728's tag moved twice on the fish, which the single attachment angle used here does
-  not follow, so its headings, and so its track, are unreliable until the moves are handled.
+- **Two new deployments, not yet reviewed.**
 - **Tracks in day files.** Tracks are stored and published as one file per UTC day
   (``track-bundle-v2``), so a deployment of any length fits the host's 25 MiB per file, and sample
   times stay exact past half a year.
@@ -366,8 +348,8 @@ here. The code changes are on GitHub:
 - **Water temperature.** Tracks now carry the water temperature from the tag's sensor: in the readout
   and hover, a chart under the depth chart, a timeline series, and a track color. Every reviewed and
   shared track was re-exported with it (biologger-sim f874bc4); each ends where its predecessor did,
-  and links to the old runs open the new ones. WHOI.003, WHOI.008 and WHOI.009 keep their first
-  exports for now. See :doc:`viewer` ("Water temperature").
+  and links to the old runs open the new ones. Three deployments keep their first exports for now. See
+  :doc:`viewer` ("Water temperature").
 - **The animal over the seafloor.** The studio timeline has *seafloor* (on the depth scale) and *above
   seafloor* series.
 - **Assumed speed.** A through-water speed that never changes is labeled *assumed speed*: the tags carry
@@ -380,11 +362,10 @@ here. The code changes are on GitHub:
 ------------------
 
 - **Track detail up close.** The 3D view draws a track through about 6000 evenly spaced samples (one
-  every 26 s on WHOI.001). Zoomed in until one of those stretches spans 6 pixels at the animal, it now
-  draws the 15 minutes either side of the cursor through every sample, with ODBA and current colors per
-  sample, so tight turns show as the tag recorded them. Each track decides from its own animal's
-  distance, so comparison tracks far in the background keep the stride. See :doc:`viewer` ("Track
-  detail").
+  every 26 s on a 1.8-day track). Zoomed in until one of those stretches spans 6 pixels at the animal, it now
+  draws the 15 minutes either side of the cursor through every sample, with ODBA and current colors per sample,
+  so tight turns show as the tag recorded them. Each track decides from its own animal's distance, so comparison
+  tracks far in the background keep the stride. See :doc:`viewer` ("Track detail").
 - **Undersea names on the ocean models link.** "Ocean models here" opens longhorizon.blue with undersea
   feature names on, along with the page's usual overlays.
 
@@ -404,9 +385,9 @@ here. The code changes are on GitHub:
 ------------------
 
 - **The first exports are retired.** The tracks exported on 2026-11-13 (named for the tag and ending in
-  ``-postfacto``) carried no pipeline record. RED001, WHOI.001 and WHOI.006 now have their pinned track
-  (``pin``) as the reviewed track, and a link to a retired ``-postfacto`` track opens the deployment's reviewed
-  track and says which one it replaced. WHOI.003, WHOI.008 and WHOI.009 keep theirs: they have no other track.
+  ``-postfacto``) carried no pipeline record. Three deployments now have their pinned track (``pin``) as the
+  reviewed track, and a link to a retired ``-postfacto`` track opens the deployment's reviewed track and says
+  which one it replaced. Three others keep theirs: they have no other track.
 
 .. _v0.4.0:
 
@@ -423,8 +404,7 @@ Ocean current
   arrows along its top. See :doc:`viewer` ("Current direction").
 - **Vertical current.** Tracks exported with the model's vertical velocity (NECOFS) add a chart, "Vertical
   ocean current at the animal (cm/s, up positive)", and a line in the readouts. It is shown, not applied: the
-  depth comes from the pressure sensor. Along RED001 it is about 0.1 cm/s at the median, against about 7 cm/s
-  horizontally. See :doc:`currents`.
+  depth comes from the pressure sensor. See :doc:`currents`.
 - **Arrows tilt with the vertical current**, exaggerated like the depth, so each lies along the water's path as
   drawn. "Tilt with the vertical current" under Controls turns it off, and the link keeps the choice. The arrow
   tooltip and the physics inspector's current arrow include the vertical part.
@@ -433,7 +413,7 @@ Ocean current
   model. A link to an older name (``pin_cur``, ``dr_cur``) opens that run while it exists, then its NECOFS
   successor.
 - **How the current is applied**, in the guide: a plain account of the correction's passes, with a figure of
-  RED001 pass by pass. See :doc:`currents` ("How the current enters a track").
+  one track pass by pass. See :doc:`currents` ("How the current enters a track").
 
 Compare page
 ^^^^^^^^^^^^

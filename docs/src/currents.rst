@@ -34,23 +34,23 @@ biologger-sim settles it in passes:
    to step 1 and read the current along the new track.
 
 .. figure:: figures/current-passes.png
-   :alt: Four panels of the RED001 swordfish track and a bar chart. In each panel a gray dashed
+   :alt: Four panels of an example track and a bar chart. In each panel a gray dashed
          line is where that pass read the current, blue arrows are the current, and a red line
          is the track the pass placed. The red track moves less each pass, and the bars fall
          from 17.0 km to 15 m.
 
-   The RED001 swordfish track, pinned to both fixes, with the NECOFS current. Pass 1 reads the
-   current along the track without current (gray) and places a new track (red); pass 2 reads it
-   along that red track, and so on. Dots joined by a dotted line mark the same moment (3, 6 and
-   9 hours after the start fix) on both tracks: where the current was read, and where the pass
-   then put the animal. By pass 5 the track moves only 15 m, so the current is read where the
-   track is drawn. Kilometers from the start fix.
+   An example track, pinned to both fixes, with the NECOFS current. Pass 1 reads the current along
+   the track without current (gray) and places a new track (red); pass 2 reads it along that red
+   track, and so on. Dots joined by a dotted line mark the same moment (3, 6 and 9 hours after the
+   start fix) on both tracks: where the current was read, and where the pass then put the animal. By
+   pass 5 the track moves only 15 m, so the current is read where the track is drawn. Kilometers
+   from the start fix.
 
 Each pass moves the track less than the one before, usually by two to five times, so a
-deployment of a few hours settles in a handful of passes and a multi-day one in more: the whale
-shark took 22. A track that has not settled after 30 passes is kept and marked "not converged".
-The simulator documentation gives the full method and its settings
-(`Where the current is sampled <https://biologger-sim.docs.lhzn.io/tracks.html#where-the-current-is-sampled>`_).
+deployment of a few hours settles in a handful of passes and a multi-day one in more, up to 22 so
+far. A track that has not settled after 30 passes is kept and marked "not converged". The simulator
+documentation gives the full method and its settings (`Where the current is sampled
+<https://biologger-sim.docs.lhzn.io/tracks.html#where-the-current-is-sampled>`_).
 
 Each pass adds the current before it places the track on the fixes. A pinned track therefore
 ends on the end fix with or without the current. For pinned tracks, the current changes the
@@ -88,11 +88,10 @@ When a track was exported with the current correction, its track page adds:
 - **Vertical ocean current at the animal (cm/s, up positive)**, a chart after the current chart,
   and "Vertical current (model)" in the readout and the 3D view's hover readout, when the model
   gives one (NECOFS does, HYCOM does not). It is the model's upward velocity at the animal's
-  depth, in cm/s because it is far smaller than the horizontal current: along RED001 about
-  0.1 cm/s at the median, against about 7 cm/s horizontally; over the shelf break the model
-  reaches a few cm/s. It is shown, not applied: the track's depth comes from the pressure
-  sensor. The current arrows tilt with it, exaggerated like the depth (see the guide's "Current direction"),
-  and the physics inspector's current arrow includes it. (``verticalCurrentSeries`` in
+  depth, in cm/s because it is usually far smaller than the horizontal current; over the shelf break
+  the model reaches a few cm/s. It is shown, not applied: the track's depth comes from the pressure
+  sensor. The current arrows tilt with it, exaggerated like the depth (see the guide's "Current
+  direction"), and the physics inspector's current arrow includes it. (``verticalCurrentSeries`` in
   :src:`web/src/viewer/Charts.tsx`)
 
 All of these show the model current at the model's resolution, not a measurement. A track without
@@ -182,5 +181,5 @@ Reading the comparison
   pipeline record. If ``converged`` is false, the passes ran out before the track settled, and
   the current was sampled up to the last pass's shift (``pass_shift_max_m``) away from the drawn
   track. Keep that distance in mind before crediting a smaller miss to the current. The
-  simulator's documentation describes the passes and gives the RED001 figures
-  (`Where the current is sampled <https://biologger-sim.docs.lhzn.io/tracks.html#where-the-current-is-sampled>`_).
+  simulator's documentation describes the passes and shows an example (`Where the current is sampled
+  <https://biologger-sim.docs.lhzn.io/tracks.html#where-the-current-is-sampled>`_).

@@ -402,12 +402,8 @@ locate archival-tagged fish when matched against an ocean model (:cite:t:`braun2
 swordfish, :cite:t:`braun2019swordfish`), and, fed into a forecast model as observations, shark-borne
 profiles cut surface temperature forecast error by up to 40% :cite:p:`mcdonnell2026`.
 
-**How it is logged and carried.** The tags log temperature at their own rate and resolution, which
-the raw files show:
-
-- WHOI.006 (2025): a reading on every accelerometer record, at 0.01 degree resolution;
-- WHOI.009 (2022): once a second, at 0.1 degree;
-- RED001 (Wildlife Computers): about once a second, at 0.05 degree.
+**How it is logged and carried.** The rate and resolution depend on the tag: from a reading on every
+accelerometer record at 0.01 degree to one a second at 0.1 degree.
 
 biologger-sim fills the records between readings by linear interpolation in time, holding the first
 and last readings flat beyond them, as it does depth; it does not smooth. The bundle then keeps the
@@ -501,8 +497,8 @@ thermocline depth and strength best; the portal has not adopted that method.
    passes are mostly the dawn descent and the dusk ascent, about two a day.
    *Partial passes* are the shorter excursions from 15 m to 40 m and back, with 5 minutes of readings
    on either side. They sample only the top of the upper layer, so each keeps at most its upper
-   layer, drawn fainter, and none is joined into the layer lines. Night excursions are mostly
-   shallower than that: on WHOI.001_20260728, 15 of 619 excursions below 15 m reach 40 m.
+   layer, drawn fainter, and none is joined into the layer lines. Excursions shallower than 40 m are not
+   used.
 2. *Profile.* The median temperature in each 2 m depth bin over the pass, empty bins filled by a
    straight line between their neighbors, then a running mean over three bins (6 m). A pause during
    the descent adds readings to its own bins and does not move the profile.
@@ -510,16 +506,14 @@ thermocline depth and strength best; the portal has not adopted that method.
    least 0.05 degrees C per meter, whose steepest bin reaches 0.1 and whose top is at least 1 degree
    warmer than its bottom; runs closer than 30 m are one layer. Each pass keeps its two layers with
    the largest temperature drop, named upper and lower by depth, not by season or a fixed depth.
-   The 30 m is a judgment between two cases in the data: inside WHOI.001_20250827's broad lower
-   layer the fall rate dips for 24 m, which would split it, while WHOI.006_20250828's two layers are
-   38 m apart.
+   The 30 m is a judgment between two cases seen in tag data: a broad layer whose fall rate dips for 24
+   m, which a smaller distance would split, and two separate layers 38 m apart.
 4. *Strength.* A layer's steepest fall names it *weak* below 0.2 degrees C per meter (under twice
    the 0.1 a layer must reach), *moderate* to 0.5 and *strong* from 0.5. The bounds are a judgment on
-   the passes so far: WHOI.001_20260728's upper layers reach 0.30 to 1.40 and its one lower layer 0.10.
-   A pass that finds no layer still measured the water: it reports the steepest fall it saw, over the
-   whole profile for the upper layer and from 30 m below the upper layer for the lower one (a steep
-   run any nearer would have joined the upper layer), so an absent line is a measurement and not a
-   gap in the data.
+   the passes so far, whose steepest falls range from 0.10 to 1.40. A pass that finds no layer still
+   measured the water: it reports the steepest fall it saw, over the whole profile for the upper layer
+   and from 30 m below the upper layer for the lower one (a steep run any nearer would have joined the
+   upper layer), so an absent line is a measurement and not a gap in the data.
 5. *Between passes.* A layer's steepest depth is joined in time between consecutive full passes that
    both show it when they are at most 12 hours apart, and held for 6 hours around a pass otherwise;
    elsewhere there is no line. A dusk ascent and the next dawn descent are joined; a dawn descent and
@@ -547,22 +541,17 @@ thermocline depth and strength best; the portal has not adopted that method.
   on a column moves the cursor to that pass and opens its *temperature profile* over the chart:
   temperature against depth as the tag measured it, the layers shaded from top to bottom, the
   animal's depth at the cursor and, for a descent, the sensor lag. Esc or a click elsewhere closes
-  it. A click between passes only moves the cursor. On WHOI.001_20260728 it shows the upper layer between 13 and 33 m over 8.7 days,
-  the surface water warming from about 23 to 25 degrees, and the animal at 10 to 25 m each night.
+  it. A click between passes only moves the cursor.
 - *Thermoclines* (Controls, Overlays): a translucent gray disk 1 km across, centered under the animal, at each
   layer's depth for the cursor time. The disk is local to the animal; it does not claim the layer
   is flat or known beyond where the animal was.
 
-**Checks.** On WHOI.001_20250827 the three passes give an upper layer steepest at 15 to 29 m and a
-lower one at 229 to 289 m (bands 163 to 233, 279 to 345 and 243 to 371 m). Changing the bin (1 to 4
-m), the smoothing (2 to 10 m), the extent threshold (0.03 to 0.07), the merge distance (20 to 60 m)
-or the minimum drop (0.5 to 2 degrees) one at a time moves each steepest depth by less than its
-layer's thickness; on the second day's broad lower layer the pick moves within its band, between 285
-and 365 m. Raising the steepest-point threshold to 0.15 or 0.2 drops the lower layer on some passes,
-whose steepest fall is 0.15 to 0.22 degrees C per meter. The same settings, unchanged, give one
-layer at 21 to 25 m on both of RED001_20220812's passes, an upper layer at a median 17 m on all 48 of
-19A0564_20250723's passes (a lower one on 2), and on WHOI.006_20250828 layers near 45 to 55 m and,
-on two of three passes, a second at 139 or 229 m.
+**Checks.** The settings were varied one at a time on a track with three full passes and two layers.
+Changing the bin (1 to 4 m), the smoothing (2 to 10 m), the extent threshold (0.03 to 0.07), the merge
+distance (20 to 60 m) or the minimum drop (0.5 to 2 degrees) moves each steepest depth by less than its
+layer's thickness; in a broad layer the pick can move by up to 80 m within the band. Raising the
+steepest-point threshold to 0.15 or 0.2 drops the lower layer on some passes, whose steepest fall is
+0.15 to 0.22 degrees C per meter.
 
 **Limits.**
 
@@ -624,8 +613,8 @@ and 2025-08-23, and within 2 percent of half at the first quarter of 2025-08-31.
 **Limits.** The lit fraction is not brightness. A half moon gives about a tenth of the light of a full
 moon, not half; a moon low in the sky is dimmer than one overhead, through more air; the moon's
 distance changes its brightness by about a third over a month; and cloud can remove it altogether.
-None of these enter the tint or the series yet. Tags with a light sensor (the Wildlife Computers tags,
-such as RED001's) record the light at the animal, which includes all of them.
+None of these enter the tint or the series yet. Tags with a light sensor record the light at the animal,
+which includes all of them.
 
 Current direction
 -----------------
@@ -674,11 +663,11 @@ tracing where the flow carries a particle;
   Stretches where the model had no value for more than half the samples get no arrow.
 - **Tilted by the vertical current**, where the model gives one: each arrow rises or sinks with the stretch's
   mean upward current, exaggerated by the same factor as the depth, so it lies along the water's path as the
-  scene draws it. At 5x, RED001's arrows tilt about 3 degrees at the median; they tilt steeply where the
-  horizontal flow is slack, since a small vertical current is then most of the flow. The legend states the
-  exaggeration; turn tilting off under Controls ("Tilt with the vertical current"), a setting kept in the
-  page's link (``tilt=0``). Length still follows the horizontal speed. On a model that gives no vertical
-  current (HYCOM, NYOFS, DBOFS, until forcingkit computes one), the arrows stay horizontal.
+  scene draws it. At 5x, most arrows tilt by a few degrees; they tilt steeply where the horizontal flow
+  is slack, since a small vertical current is then most of the flow. The legend states the exaggeration;
+  turn tilting off under Controls ("Tilt with the vertical current"), a setting kept in the page's link
+  (``tilt=0``). Length still follows the horizontal speed. On a model that gives no vertical current
+  (HYCOM, NYOFS, DBOFS, until forcingkit computes one), the arrows stay horizontal.
 - **On the current chart**, a row of arrows along the top: the hourly mean direction, north up, colored by the
   hourly mean speed; hover for the values. The chart thins them to fit its width.
 
